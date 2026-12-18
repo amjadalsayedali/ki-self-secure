@@ -179,7 +179,7 @@ Ungültige Konfiguration ⇒ Dienst startet nicht. SHA-256 der geladenen Konfigu
 | `PII_DETECTED` | S1 | IBAN (mit Mod-97-Prüfung) in Anfrage ⇒ DENY | ✔ |
 | `PII_REDACTED` | S3 | IBAN in Antwort geschwärzt | wenn Zeit |
 | `URL_NOT_ALLOWED` | S1 | URL in Argument außerhalb der Allowlist | nach der Demo |
-| `INJECTION_PATTERN` | S3 | Injection-Muster in Antwort | nach der Demo |
+| `INJECTION_PATTERN` | S3 | Satz mit Injection-Muster in Antwort durch `[REDACTED:PROMPT_INJECTION]` ersetzt; Regeln in ADR-003 „Markierung von Injection“ | PR #6 |
 | `METHOD_NOT_ALLOWED` | protocol | Methode nicht unterstützt (`-32601`) | ✔ |
 | `UPSTREAM_STREAM_REJECTED` | upstream | SSE oder `input_required` vom Upstream | ✔ |
 | `AUDIT_UNAVAILABLE` | audit | `DECISION` nicht schreibbar ⇒ DENY | ✔ |
