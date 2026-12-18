@@ -1,7 +1,7 @@
 # KI Self-Secure – Architektur (v2)
 
 **Stand:** 18.12.2026 · **Autor:** Architekt-Agent (T-01) · **Liest:** Entwickler, DevOps, QA
-**Verwandt:** [bedrohungsmodell.md](bedrohungsmodell.md) · [REVIEW-T01.md](REVIEW-T01.md) · ADRs: [001 Sprache](adr/ADR-001-sprache-und-framework.md) · [002 Proxy](adr/ADR-002-proxy-ansatz.md) · [003 Regeln](adr/ADR-003-regelformat.md) · [004 Speicher](adr/ADR-004-speicher.md) · [005 Spec-Version](adr/ADR-005-mcp-spec-version.md) · [006 Deployment](adr/ADR-006-deployment-cloudflare-tunnel.md)
+**Verwandt:** [bedrohungsmodell.md](bedrohungsmodell.md) · [REVIEW-T01.md](REVIEW-T01.md) · ADRs: [001 Sprache](adr/ADR-001-sprache-und-framework.md) · [002 Proxy](adr/ADR-002-proxy-ansatz.md) · [003 Regeln](adr/ADR-003-regelformat.md) · [004 Speicher](adr/ADR-004-speicher.md) · [005 Spec-Version](adr/ADR-005-mcp-spec-version.md) · [006 Deployment](adr/ADR-006-deployment-cloudflare-tunnel.md) · [Deployment-Anleitung](deployment.md)
 
 > Team-Doku auf Deutsch; Code, Bezeichner, Commits und README auf Englisch.
 
@@ -226,7 +226,7 @@ ki-self-secure/
 ├── naive-agent/
 ├── attack-suite/                 # Integrationstests (Testcontainers)
 ├── config/                       # Beispiel-Regeln, upstreams.yaml, agents.yaml, pins.yaml
-├── deploy/compose/               # docker-compose.yml, docker-compose.tunnel.yml
+├── deploy/compose/               # docker-compose.yml, docker-compose.prod.yml (cloudflared); deploy/server/
 ├── docs/                         # architecture.md (EN), adr/
 └── .github/workflows/ci.yml      # build, test, trivy
 ```

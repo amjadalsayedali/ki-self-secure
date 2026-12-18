@@ -1,0 +1,64 @@
+# Production overlay for the live demo on the Arch server (ADR-006, docs/deployment.md).
+# No service publishes a port: the only way in is the outgoing Cloudflare Tunnel.
+# Normally started by deploy/server/kss-deploy.sh. By hand:
+#   docker compose -p kss -f docker-compose.yml -f docker-compose.prod.yml \
+#     --env-file /srv/kss/.env up -d --build --wait
+# Required in the env file: TUNNEL_TOKEN, KSS_AGENTS_FILE and the passwords from .env.example.
+
+x-logging: &logging
+  logging:
+    driver: local
+    options: { max-size: 10m, max-file: "3" }
+
+services:
+  postgres:
+    <<: *logging
+    mem_limit: 512m
+
+  gateway:
+    <<: *logging
+    image: kss/gateway:${KSS_VERSION:-local}
+    cap_drop: [ALL]
+    mem_limit: 768m
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+    volumes:
+      # Server-specific agent list (token hashes only), kept outside the git checkout.
+      - ${KSS_AGENTS_FILE:?set in .env}:/app/config/agents.yaml:ro
+
+  demo-crm:
+    <<: *logging
+    image: kss/demo-crm:${KSS_VERSION:-local}
+    cap_drop: [ALL]
+    mem_limit: 384m
+
+  demo-mail:
+    <<: *logging
+    image: kss/demo-mail:${KSS_VERSION:-local}
+    cap_drop: [ALL]
+    mem_limit: 384m
+
+  cloudflared:
+    <<: *logging
+    # Pinned by version and digest; update deliberately, never via :latest.
+    image: cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
+    restart: unless-stopped
+    # Routes (hostname, path ^/mcp/, services) live in the Cloudflare dashboard (remotely managed tunnel).
+    command: tunnel --no-autoupdate --metrics 127.0.0.1:20241 run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?set in .env}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    # Lets the tunnel reach the host's sshd for the deploy route (ssh://host.docker.internal:22).
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "--metrics", "127.0.0.1:20241", "ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    depends_on:
+      gateway: { condition: service_healthy }
+    networks: [internal]

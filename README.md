@@ -52,7 +52,7 @@ demo-servers/           Demo MCP upstreams
 naive-agent/            Test agent
 attack-suite/           Attack corpus and runner
 config/                 Example configuration, mounted read-only into the gateway
-deploy/compose/         docker-compose.yml (+ .dev.yml, .tunnel.yml), Postgres role setup
+deploy/compose/         docker-compose.yml (+ .dev.yml, .prod.yml with cloudflared), server deploy script, Postgres role setup
 docs/                   Architecture, threat model, ADRs (German, team documentation)
 .github/workflows/      CI: build + tests, corpus check, compose smoke test, Trivy
 ```
