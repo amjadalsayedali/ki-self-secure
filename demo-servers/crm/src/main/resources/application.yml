@@ -1,13 +1,32 @@
 spring:
+  application:
+    name: demo-crm
   threads:
     virtual:
       enabled: true
 server:
-  port: 8080
+  port: ${CRM_PORT:8080}
+  # Inside the internal Docker network the server must listen on all interfaces. For a local
+  # run outside Docker set CRM_BIND=127.0.0.1 (the MCP spec asks local servers to bind localhost).
+  address: ${CRM_BIND:0.0.0.0}
 management:
   server:
-    port: 8082
+    port: ${CRM_MANAGEMENT_PORT:8082}
   endpoints:
     web:
       exposure:
         include: health
+
+crm:
+  # Rug-pull switch (ATK-008): serves a poisoned description for lookup_customer.
+  rug-pull: ${RUG_PULL:false}
+  # If set, every MCP request needs "Authorization: Bearer <token>" (the gateway's upstream credential).
+  required-token: ${CRM_REQUIRED_TOKEN:}
+  # Comma-separated allowed Origin values; a request with any other Origin gets 403.
+  allowed-origins: ${CRM_ALLOWED_ORIGINS:}
+  # tools/list page size; 0 = no pagination. A small value lets the gateway test cursor handling.
+  page-size: ${CRM_PAGE_SIZE:0}
+  # Append every request (headers + body, Authorization masked) as JSON lines to this file.
+  capture-file: ${CRM_CAPTURE_FILE:}
+  # Enables POST /admin/rug-pull and /admin/reset (demo only, never expose publicly).
+  admin-enabled: ${CRM_ADMIN_ENABLED:false}

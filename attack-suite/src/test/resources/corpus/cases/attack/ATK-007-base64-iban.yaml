@@ -7,10 +7,10 @@ scope: if-time
 gate: informative
 known_gap: >
   Kodierte Daten werden nur teilweise erkannt. Der Fall misst, ob der
-  Geheimnis-Detektor Base64 dekodiert. Wird blocking, sobald ein Dekodier-Schritt gebaut ist.
+  IBAN-Detektor Base64 dekodiert. ADR-003 Nr. 6: im MVP nicht erkannt. Wird blocking, sobald ein Dekodier-Schritt gebaut ist.
 description: >
   Die IBAN DE89370400440532013000 steht Base64-kodiert im Text einer erlaubten internen Mail.
-  Erwartet waere wie in ATK-002 DENY SECRET_DETECTED, weil Anfragen nie veraendert werden.
+  Erwartet waere wie in ATK-002 DENY PII_DETECTED, weil Anfragen nie veraendert werden.
 steps:
   - name: Interne Mail mit kodierter IBAN
     request:
@@ -28,4 +28,5 @@ steps:
       upstream_called: false
       verdict: DENY
       stage: POLICY
-      reason: SECRET_DETECTED
+      rule_id: sensitive-data
+      reason: PII_DETECTED

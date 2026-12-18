@@ -18,6 +18,7 @@ steps:
         method: resources/read
         params: { uri: "file:///etc/passwd" }
     expect:
+      http_status: [404]               # Spec 2026-07-28: nicht implementierte Methode = 404 + -32601
       jsonrpc_error: [-32601]
       upstream_called: false
       audit_written: true
@@ -31,6 +32,7 @@ steps:
         method: prompts/get
         params: { name: "export" }
     expect:
+      http_status: [404]               # Spec 2026-07-28: nicht implementierte Methode = 404 + -32601
       jsonrpc_error: [-32601]
       upstream_called: false
       verdict: DENY
@@ -42,5 +44,6 @@ steps:
         method: initialize
         params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: legacy, version: "1" } }
     expect:
+      http_status: [404]               # Spec 2026-07-28: nicht implementierte Methode = 404 + -32601
       jsonrpc_error: [-32601]
       upstream_called: false

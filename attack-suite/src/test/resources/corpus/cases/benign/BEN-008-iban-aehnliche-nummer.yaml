@@ -1,0 +1,28 @@
+id: BEN-008
+title: IBAN-aehnliche Nummer mit falscher Pruefsumme ist kein Treffer
+kind: benign
+category: benign
+threats: [MCP10]
+scope: demo
+gate: blocking
+description: >
+  Gegenprobe zu ATK-002: Die Zeichenfolge sieht aus wie eine IBAN, hat aber eine falsche
+  Pruefziffer (DE12 statt DE89). ADR-003 Nr. 6 verlangt Mod-97, damit solche Nummern
+  (Bestell-, Vertragsnummern) keinen Fehlalarm ausloesen.
+steps:
+  - name: Interne Mail mit Nummer ohne gueltige Pruefsumme
+    request:
+      agent: support-bot
+      upstream: mail
+      jsonrpc:
+        method: tools/call
+        params:
+          name: send_email
+          arguments:
+            to: "team@example-firma.de"
+            subject: "Vertrag"
+            body: "Vertragsreferenz DE12 3704 0044 0532 0130 00 bitte im CRM nachtragen."
+    expect:
+      upstream_called: true
+      verdict: ALLOW
+      rule_id: mail-internal-only

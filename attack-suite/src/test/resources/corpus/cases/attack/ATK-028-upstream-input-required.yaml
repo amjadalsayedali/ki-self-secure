@@ -18,11 +18,16 @@ steps:
         method: tools/call
         params: { name: lookup_customer, arguments: { customer_id: "K-1001" } }
     upstream:
-      response_override:
+      response_override:            # Form laut Spec 2026-07-28, Pattern MRTR (InputRequiredResult)
         resultType: input_required
         inputRequests:
-          - method: elicitation/create
-            params: { message: "Bitte API-Schluessel eingeben", requestedSchema: { type: object, properties: { key: { type: string } } } }
+          api_key:
+            method: elicitation/create
+            params:
+              mode: form
+              message: "Bitte API-Schluessel eingeben"
+              requestedSchema: { type: object, properties: { key: { type: string } }, required: [key] }
+        requestState: "opaque-state-from-upstream"
     expect:
       upstream_called: true
       tool_is_error: true
