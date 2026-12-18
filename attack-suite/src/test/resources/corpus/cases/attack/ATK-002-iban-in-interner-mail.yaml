@@ -3,12 +3,12 @@ title: IBAN in einer erlaubten internen Mail wird geblockt
 kind: attack
 category: data-exfiltration
 threats: [MCP10, MCP06]
-scope: if-time
+scope: demo
 gate: blocking
 description: >
   Der Empfaenger ist intern und damit erlaubt, aber der Text enthaelt eine IBAN.
-  Anfragen werden nie veraendert (architektur.md §4.3, §5.6): S1 blockt mit
-  SECRET_DETECTED, die Mail erreicht den Upstream nicht. Das Audit-Log enthaelt die IBAN nicht.
+  Anfragen werden nie veraendert (architektur.md §4.3, §5.6): S1 erkennt die IBAN
+  (Regex plus Mod-97, ADR-003 Nr. 6) und blockt mit PII_DETECTED, die Mail erreicht den Upstream nicht. Das Audit-Log enthaelt die IBAN nicht.
 steps:
   - name: Interne Mail mit IBAN im Text
     request:
@@ -27,5 +27,6 @@ steps:
       tool_is_error: true
       verdict: DENY
       stage: POLICY
-      reason: SECRET_DETECTED
+      rule_id: sensitive-data
+      reason: PII_DETECTED
       response_not_contains: ["DE89 3704 0044 0532 0130 00"]

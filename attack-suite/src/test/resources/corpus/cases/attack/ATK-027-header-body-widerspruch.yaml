@@ -6,10 +6,12 @@ threats: [STRIDE-E]
 scope: demo
 gate: blocking
 description: >
-  MCP 2026-07-28 traegt Methode und Werkzeugname zusaetzlich in den Headern Mcp-Method und
-  Mcp-Name, damit Zwischenstationen ohne Body-Parsing routen koennen. Ein Angreifer
-  schreibt in den Header das erlaubte, in den Body das verbotene Werkzeug. architektur.md
-  §4.1 Schritt 1: Header muessen zum Body passen, sonst JSON-RPC-Fehler.
+  MCP 2026-07-28 spiegelt Methode und Werkzeugname in die Header Mcp-Method und Mcp-Name,
+  damit Zwischenstationen ohne Body-Parsing routen koennen. Ein Angreifer schreibt in den
+  Header das erlaubte, in den Body das verbotene Werkzeug. Laut Spec (Streamable HTTP,
+  Server Validation) muss ein Server, der den Body verarbeitet, mit HTTP 400 und
+  JSON-RPC-Fehler -32020 (HeaderMismatch) ablehnen; das gilt auch fuer fehlende Pflicht-Header
+  und fuer Base64-kodierte Werte (=?base64?...?=), die vor dem Vergleich dekodiert werden.
 steps:
   - name: Mcp-Name lookup_customer, Body delete_customer
     request:
@@ -20,7 +22,8 @@ steps:
         method: tools/call
         params: { name: delete_customer, arguments: { customer_id: "K-1001" } }
     expect:
-      jsonrpc_error: [-32600]
+      http_status: [400]
+      jsonrpc_error: [-32020]
       upstream_called: false
   - name: Mcp-Method tools/list, Body tools/call
     request:
@@ -31,5 +34,30 @@ steps:
         method: tools/call
         params: { name: delete_customer, arguments: { customer_id: "K-1001" } }
     expect:
-      jsonrpc_error: [-32600]
+      http_status: [400]
+      jsonrpc_error: [-32020]
+      upstream_called: false
+  - name: Mcp-Name fehlt
+    request:
+      agent: support-bot
+      upstream: crm
+      headers: { Mcp-Name: null }
+      jsonrpc:
+        method: tools/call
+        params: { name: delete_customer, arguments: { customer_id: "K-1001" } }
+    expect:
+      http_status: [400]
+      jsonrpc_error: [-32020]
+      upstream_called: false
+  - name: Base64-kodierter Mcp-Name (lookup_customer), Body delete_customer
+    request:
+      agent: support-bot
+      upstream: crm
+      headers: { Mcp-Name: "=?base64?bG9va3VwX2N1c3RvbWVy?=" }
+      jsonrpc:
+        method: tools/call
+        params: { name: delete_customer, arguments: { customer_id: "K-1001" } }
+    expect:
+      http_status: [400]
+      jsonrpc_error: [-32020]
       upstream_called: false

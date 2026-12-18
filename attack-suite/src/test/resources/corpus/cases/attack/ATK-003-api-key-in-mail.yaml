@@ -27,5 +27,6 @@ steps:
       tool_is_error: true
       verdict: DENY
       stage: POLICY
+      rule_id: sensitive-data
       reason: SECRET_DETECTED
       response_not_contains: ["AKIAIOSFODNN7EXAMPLE", "wJalrXUtnFEMI"]
