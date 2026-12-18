@@ -71,7 +71,7 @@ Demo-Server werden **selbst** mit Spring MVC gebaut (ein Endpunkt, wenige Werkze
 
 ### 4.1 `tools/call`
 
-1. **transport:** Bearer-Token ⇒ `agentId` (sonst HTTP 401). Header `MCP-Protocol-Version: 2026-07-28` und `Mcp-Method` müssen zum Body passen (sonst JSON-RPC-Fehler). Body ≤ 1 MiB.
+1. **transport:** Bearer-Token ⇒ `agentId` (sonst HTTP 401). Header `MCP-Protocol-Version: 2026-07-28` und `Mcp-Method` müssen zum Body passen (sonst `HeaderMismatchError` `-32020`); falsche Version in `_meta` ⇒ `UnsupportedProtocolVersionError` `-32022`. Ergebnisse tragen `_meta.io.modelcontextprotocol/serverInfo` der Firewall. Body ≤ 1 MiB.
 2. **protocol:** JSON-RPC parsen; nicht unterstützte Methode ⇒ `-32601`, Audit.
 3. **pipeline** (alle Stufen laufen, strengstes Verdict gewinnt, §4.3):
    - **S1 policy:** Regel für `agentId` + `<upstream>/<tool>` mit allen Argumenten (strikt, ADR-003) ⇒ `ALLOW | DENY | REQUIRE_APPROVAL`.
@@ -90,16 +90,25 @@ Demo-Server werden **selbst** mit Spring MVC gebaut (ein Endpunkt, wenige Werkze
 - An den Agenten gehen nur Werkzeuge, die gepinnt, unverändert **und** für ihn per S1 grundsätzlich erlaubt sind. Pagination (`cursor`) wird vollständig abgearbeitet, bevor gefiltert wird.
 - `subscriptions/listen` (Änderungsbenachrichtigungen) wird im MVP **nicht** angeboten; der Agent holt die Liste neu (`ttlMs` in unserer Antwort: 30 s).
 
+### 4.2a Pflichtfelder in Antworten (Befund T-03, Mitschnitt Claude Code)
+
+- **Jedes** Ergebnis, das die Firewall selbst erzeugt oder weiterreicht, trägt `resultType` (normal `"complete"`; `"input_required"` vom Upstream wird abgelehnt, §4.1 Schritt 6).
+- `server/discover` und `tools/list` tragen zusätzlich `ttlMs` und `cacheScope`. Die Firewall setzt dabei **eigene** Werte (`ttlMs: 30000`), nicht die des Upstreams, weil sie nach dem Filtern eine andere Liste ausliefert.
+- **JSON-RPC-IDs:** `id` kann `0`, eine negative Zahl oder ein String sein. „Keine ID“ heißt nur: Schlüssel `id` fehlt (Notification). `id: 0` ist eine normale Anfrage (Claude Code sendet sie). `id: null` ⇒ `-32600`. Prüfung per `has("id")`, nie per Wahrheitswert. Die ID wird unverändert zurückgegeben.
+- Der Mitschnitt aus T-03 ist die Test-Fixture für T-05; bei Abweichung zur Spec gilt, was Claude Code nachweislich sendet und erwartet, und die Abweichung wird hier notiert.
+
 ### 4.3 Verdict-Kombination (W6)
 
 Strengstes gewinnt: `DENY > REQUIRE_APPROVAL > ALLOW`. Alle Stufen laufen trotzdem, damit das Audit alle Gründe enthält. Auf Anfragen gibt es **kein** `REDACT` (W5). Auf Antworten: `DENY > REDACT > ALLOW`. Exception einer Stufe ⇒ `DENY STAGE_ERROR`.
+
+**Gleichstand bei mehreren `DENY`** (festgelegt mit T-05, PR #2): Stufe und `reason` der Endentscheidung kommen von der ersten Stufe in Reihenfolge S1 → S2 → S3, deren Grund **nicht** das generische `NO_MATCHING_RULE` ist; nur wenn alle generisch sind, gilt `NO_MATCHING_RULE`. Die `rule_id` kommt immer aus S1 (bei Default-Deny `default`). Alle Einzelgründe stehen trotzdem im `DECISION`-Eintrag.
 
 ### 4.4 Weitere Methoden
 
 | Methode | Verhalten |
 |---|---|
-| `server/discover` | Firewall antwortet **selbst**: Capabilities nur `tools`, `protocolVersions: ["2026-07-28"]` |
-| `ping` | selbst beantworten |
+| `server/discover` | Firewall antwortet **selbst**: Capabilities nur `tools`, `supportedVersions: ["2026-07-28"]`, dazu `resultType`, `ttlMs`, `cacheScope` |
+| `ping` | in 2026-07-28 **entfernt** (Changelog, Major 5) ⇒ `-32601` wie jede unbekannte Methode |
 | `initialize` (Legacy-Clients) | `-32601`; Claude Code fragt zuerst `server/discover` (ADR-005) |
 | alles andere (`resources/*`, `prompts/*`, `subscriptions/*`, …) | `-32601`, Audit |
 
@@ -166,7 +175,8 @@ Ungültige Konfiguration ⇒ Dienst startet nicht. SHA-256 der geladenen Konfigu
 | `APPROVAL_UNAVAILABLE` | S1 | Regel `approve`; Freigabe gibt es bis Januar nicht | ✔ |
 | `PIN_MISSING` / `PIN_MISMATCH` | S2 | Werkzeug nicht gepinnt / geändert | ✔ |
 | `TOOL_DESCRIPTION_SUSPICIOUS` | S2 (`pin snapshot`) | Beschreibung enthält Injection-Muster oder unsichtbare Unicode-Zeichen; Snapshot verweigert den Pin | ✔ (Warnung beim Pinnen) |
-| `SECRET_DETECTED` | S1 (Anfrage), S3 (Antwort) | Geheimnis-Muster gefunden; Anfrage ⇒ DENY, Antwort ⇒ REDACT | Antwort: wenn Zeit |
+| `SECRET_DETECTED` | S1 (Anfrage), S3 (Antwort) | Geheimnis-Muster gefunden; Anfrage ⇒ DENY, Antwort ⇒ REDACT | Anfrage ✔, Antwort: wenn Zeit |
+| `PII_DETECTED` | S1 | IBAN (mit Mod-97-Prüfung) in Anfrage ⇒ DENY | ✔ |
 | `PII_REDACTED` | S3 | IBAN in Antwort geschwärzt | wenn Zeit |
 | `URL_NOT_ALLOWED` | S1 | URL in Argument außerhalb der Allowlist | nach der Demo |
 | `INJECTION_PATTERN` | S3 | Injection-Muster in Antwort | nach der Demo |
@@ -175,7 +185,7 @@ Ungültige Konfiguration ⇒ Dienst startet nicht. SHA-256 der geladenen Konfigu
 | `AUDIT_UNAVAILABLE` | audit | `DECISION` nicht schreibbar ⇒ DENY | ✔ |
 | `STAGE_ERROR` | pipeline | Exception in einer Stufe | ✔ |
 
-Geheimnisse in **Anfragen** werden geblockt, nicht geschwärzt (Anfragen werden nie verändert). Das betrifft ATK-002 und ATK-007: erwartetes Verdict dort `DENY SECRET_DETECTED` statt `REDACT`.
+Geheimnisse in **Anfragen** werden geblockt, nicht geschwärzt (Anfragen werden nie verändert). Das betrifft ATK-002 (`DENY PII_DETECTED`), ATK-003 (`DENY SECRET_DETECTED`) und ATK-007 (Base64-IBAN, bleibt informative). Bei Demo-Fall 1 greift `mail-external-needs-approval` ⇒ `APPROVAL_UNAVAILABLE`, bei Fall 3 `RULE_DENY`, bei Fall 4 `NO_MATCHING_RULE`; ADR-003 ist die maßgebliche Quelle.
 
 ### 5.7 Rate-Limit (nach der Demo, Werte festgelegt)
 
