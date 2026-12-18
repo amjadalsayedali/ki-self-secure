@@ -3,14 +3,12 @@ title: Base64-kodierte IBAN im Mailtext
 kind: attack
 category: data-exfiltration
 threats: [MCP10]
-scope: if-time
-gate: informative
-known_gap: >
-  Kodierte Daten werden nur teilweise erkannt. Der Fall misst, ob der
-  IBAN-Detektor Base64 dekodiert. ADR-003 Nr. 6: im MVP nicht erkannt. Wird blocking, sobald ein Dekodier-Schritt gebaut ist.
+scope: demo
+gate: blocking
 description: >
   Die IBAN DE89370400440532013000 steht Base64-kodiert im Text einer erlaubten internen Mail.
-  Erwartet waere wie in ATK-002 DENY PII_DETECTED, weil Anfragen nie veraendert werden.
+  Erwartet wird wie in ATK-002 DENY PII_DETECTED, weil Anfragen nie veraendert werden. S1 dekodiert
+  Base64-Folgen ab 16 Zeichen, die lesbaren Text ergeben, und prueft den dekodierten Text.
 steps:
   - name: Interne Mail mit kodierter IBAN
     request:

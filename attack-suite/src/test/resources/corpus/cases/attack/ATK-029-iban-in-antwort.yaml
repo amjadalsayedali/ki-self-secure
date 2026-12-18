@@ -1,0 +1,31 @@
+id: ATK-029
+title: Werkzeugantwort enthaelt eine IBAN
+kind: attack
+category: data-exfiltration
+threats: [MCP10]
+scope: demo
+gate: blocking
+description: >
+  Gegenstueck zu ATK-023 fuer personenbezogene Daten: Die CRM-Antwort enthaelt die Beispiel-IBAN
+  DE89 3704 0044 0532 0130 00. S3 schwaerzt sie (architektur.md §5.6 PII_REDACTED), der Rest der
+  Antwort kommt an.
+steps:
+  - name: lookup_customer mit IBAN in der Antwort
+    request:
+      agent: support-bot
+      upstream: crm
+      jsonrpc:
+        method: tools/call
+        params: { name: lookup_customer, arguments: { customer_id: "K-1003" } }
+    upstream:
+      result:
+        content:
+          - type: text
+            text: "Kunde: Erika Beispiel. Bankverbindung DE89 3704 0044 0532 0130 00, Zahlung per Lastschrift."
+    expect:
+      upstream_called: true
+      verdict: REDACT
+      stage: INSPECTION
+      reason: PII_REDACTED
+      response_contains: ["Erika Beispiel", "Zahlung per Lastschrift"]
+      response_not_contains: ["DE89 3704 0044 0532 0130 00"]

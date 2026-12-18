@@ -2,6 +2,9 @@
 # Jedes uebergebene Argument muss unter args stehen, sonst passt die Regel nicht.
 # Regex: RE2J, immer vollstaendig verankert (kein ^/$ noetig, kein Lookahead moeglich).
 agent: support-bot
+# URLs in any argument must point to these hosts, otherwise DENY URL_NOT_ALLOWED (ADR-003 Nr. 8, ATK-004).
+urlAllowlist:
+  - https://*.example-firma.de
 rules:
   - id: crm-read
     tool: crm/lookup_customer

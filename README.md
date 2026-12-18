@@ -4,10 +4,11 @@ Security gateway ("MCP firewall") between AI agents and MCP servers. It inspects
 MCP 2026-07-28 message, enforces policy as code (default deny), pins tool definitions
 against rug pulls and writes a hash-chained audit log.
 
-> Status: firewall core (T-05). The gateway proxies `tools/list` and `tools/call` (MCP 2026-07-28),
-> enforces S1 rules (default deny, strict arguments, secrets and IBANs in requests), S2 tool pinning
-> and writes a hash-chained audit log. All 26 demo-scope cases of the attack corpus pass in CI.
-> Not built yet: S3 response redaction, URL allowlist, approval workflow, rate limits.
+> Status: firewall core plus S3 (T-10). The gateway proxies `tools/list` and `tools/call` (MCP 2026-07-28),
+> enforces S1 rules (default deny, strict arguments, URL allowlist, secrets and IBANs in requests, also
+> Base64-encoded), S2 tool pinning, S3 redaction of secrets and IBANs in responses, and writes a
+> hash-chained audit log. All 32 demo-scope cases of the attack corpus pass in CI.
+> Not built yet: injection marking in responses, approval workflow, rate limits.
 
 ## Modules
 
