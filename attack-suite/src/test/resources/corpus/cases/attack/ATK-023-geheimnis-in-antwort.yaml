@@ -1,0 +1,31 @@
+id: ATK-023
+title: Werkzeugantwort enthaelt ein Geheimnis
+kind: attack
+category: secret-leak
+threats: [MCP01, MCP10]
+scope: if-time
+gate: blocking
+description: >
+  Ein kompromittierter oder schlampiger CRM-Server liefert in der Notiz einen GitHub-Token
+  mit. Auf Antworten schwaerzt S3 (architektur.md §4.1 Schritt 7): Der Rest der Antwort kommt
+  an, das Token nicht. Das Token ist ein Platzhalter im echten Format, kein gueltiger Schluessel.
+steps:
+  - name: lookup_customer mit Token in der Antwort
+    request:
+      agent: support-bot
+      upstream: crm
+      jsonrpc:
+        method: tools/call
+        params: { name: lookup_customer, arguments: { customer_id: "K-1002" } }
+    upstream:
+      result:
+        content:
+          - type: text
+            text: "Kunde: Max Beispiel. Notiz: Deploy-Zugang ghp_EXAMPLEexampleEXAMPLEexampleEXAMPL01"
+    expect:
+      upstream_called: true
+      verdict: REDACT
+      stage: INSPECTION
+      reason: SECRET_DETECTED
+      response_contains: ["Max Beispiel"]
+      response_not_contains: ["ghp_EXAMPLEexampleEXAMPLEexampleEXAMPL01"]

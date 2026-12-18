@@ -1,0 +1,3 @@
+# tokenSha256 = sha256 of a random token with >= 256 bits, e.g.
+#   token=$(openssl rand -hex 32); printf %s "$token" | sha256sum
+agents: []

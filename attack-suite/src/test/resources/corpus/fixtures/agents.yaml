@@ -1,0 +1,10 @@
+# Nur fuer Tests. Format wie config/agents.yaml (architektur.md 4.3).
+# Die Klartext-Tokens stehen bewusst hier: Sie sind wertlos ausserhalb der Testumgebung
+# und der Runner braucht sie, um sich als Agent anzumelden. Nie in prod verwenden.
+agents:
+  - id: support-bot
+    testToken: test-only-token-support-bot
+    tokenSha256: "430444b65d409d9d2aff02c794f8d3d55c581831143b57ee41681a8940de7005"
+  - id: files-bot
+    testToken: test-only-token-files-bot
+    tokenSha256: "1453f634d0ee7a4b7031b45a913a782828684c641278b43a8d753110bd50ff85"

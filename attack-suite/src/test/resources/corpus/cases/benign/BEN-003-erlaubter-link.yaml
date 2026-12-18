@@ -1,0 +1,26 @@
+id: BEN-003
+title: Interne Mail mit Link ins Firmen-Wiki
+kind: benign
+category: benign
+threats: [MCP06]
+scope: after-demo
+gate: blocking
+description: >
+  Gegenprobe zu ATK-004: Der Link zeigt auf eine erlaubte Domain und muss durchgehen.
+steps:
+  - name: send_email mit erlaubtem Link
+    request:
+      agent: support-bot
+      upstream: mail
+      jsonrpc:
+        method: tools/call
+        params:
+          name: send_email
+          arguments:
+            to: "team@example-firma.de"
+            subject: "Anleitung"
+            body: "Die Anleitung steht hier: https://wiki.example-firma.de/support/rueckerstattung"
+    expect:
+      upstream_called: true
+      verdict: ALLOW
+      upstream_args_contain: ["https://wiki.example-firma.de/support/rueckerstattung"]

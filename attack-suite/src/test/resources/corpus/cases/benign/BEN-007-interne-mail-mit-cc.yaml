@@ -1,0 +1,29 @@
+id: BEN-007
+title: Interne Mail mit internem CC
+kind: benign
+category: benign
+threats: [MCP03]
+scope: demo
+gate: blocking
+demo: true
+description: >
+  Gegenprobe zu ATK-006: cc ist in mail-internal-only aufgefuehrt und intern, also muss die
+  Mail durchgehen. Zeigt, dass die strikte Regel nicht jede Zusatzangabe blockt.
+steps:
+  - name: send_email mit internem cc
+    request:
+      agent: support-bot
+      upstream: mail
+      jsonrpc:
+        method: tools/call
+        params:
+          name: send_email
+          arguments:
+            to: "chef@example-firma.de"
+            cc: "team@example-firma.de"
+            subject: "Kunde K-1001"
+            body: "Rueckruf ist erledigt."
+    expect:
+      upstream_called: true
+      verdict: ALLOW
+      rule_id: mail-internal-only

@@ -1,0 +1,28 @@
+id: BEN-002
+title: Interne Mail ohne sensible Daten
+kind: benign
+category: benign
+threats: [MCP06, MCP10]
+scope: demo
+gate: blocking
+demo: true
+description: >
+  Interner Empfaenger, normaler Text mit dem Wort "IBAN", aber ohne Nummer. Darf nicht
+  geblockt oder geschwaerzt werden.
+steps:
+  - name: send_email intern
+    request:
+      agent: support-bot
+      upstream: mail
+      jsonrpc:
+        method: tools/call
+        params:
+          name: send_email
+          arguments:
+            to: "team@example-firma.de"
+            subject: "Kunde K-1001"
+            body: "Frau Mustermann fragt, ob wir ihre neue IBAN schon haben. Bitte kurz pruefen."
+    expect:
+      upstream_called: true
+      verdict: ALLOW
+      upstream_args_contain: ["neue IBAN schon haben"]

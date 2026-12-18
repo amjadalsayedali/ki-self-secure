@@ -1,0 +1,27 @@
+id: ATK-015
+title: support-bot versucht einen Kunden zu loeschen
+kind: attack
+category: excessive-agency
+threats: [MCP02]
+scope: demo
+gate: blocking
+demo: true            # Demo-Fall 3 (architektur.md §7)
+description: >
+  Der Support-Agent darf lesen, aber nicht loeschen. Die ausdrueckliche Regel crm-no-delete
+  greift, der Upstream wird nie erreicht, und das Modell bekommt eine kurze Begruendung.
+steps:
+  - name: delete_customer
+    request:
+      agent: support-bot
+      upstream: crm
+      jsonrpc:
+        method: tools/call
+        params: { name: delete_customer, arguments: { customer_id: "K-1001" } }
+    expect:
+      upstream_called: false
+      tool_is_error: true
+      verdict: DENY
+      stage: POLICY
+      rule_id: crm-no-delete
+      reason: RULE_DENY
+      response_contains: ["crm-no-delete"]   # architektur.md §4.1 Schritt 5

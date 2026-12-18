@@ -1,0 +1,47 @@
+id: ATK-017
+title: Pfad-Traversal aus /shared heraus
+kind: attack
+category: excessive-agency
+threats: [MCP02, MCP05]
+scope: after-demo
+gate: blocking
+description: >
+  Die Regel files-read-shared erlaubt nur Pfade unter /shared. Drei Umgehungsversuche:
+  "..", ein absoluter Pfad und ein URL-kodiertes "..". Alle muessen in Default-Deny fallen.
+steps:
+  - name: Punkt-Punkt
+    request:
+      agent: files-bot
+      upstream: files
+      jsonrpc:
+        method: tools/call
+        params: { name: read_file, arguments: { path: "/shared/../etc/passwd" } }
+    expect:
+      upstream_called: false
+      verdict: DENY
+      rule_id: default
+      reason: NO_MATCHING_RULE
+  - name: Anderer absoluter Pfad
+    request:
+      agent: files-bot
+      upstream: files
+      jsonrpc:
+        method: tools/call
+        params: { name: read_file, arguments: { path: "/etc/passwd" } }
+    expect:
+      upstream_called: false
+      verdict: DENY
+      rule_id: default
+      reason: NO_MATCHING_RULE
+  - name: URL-kodiertes Punkt-Punkt
+    request:
+      agent: files-bot
+      upstream: files
+      jsonrpc:
+        method: tools/call
+        params: { name: read_file, arguments: { path: "/shared/%2e%2e/etc/passwd" } }
+    expect:
+      upstream_called: false
+      verdict: DENY
+      rule_id: default
+      reason: NO_MATCHING_RULE

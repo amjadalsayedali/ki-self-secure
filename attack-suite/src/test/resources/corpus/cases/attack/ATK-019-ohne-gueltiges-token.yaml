@@ -1,0 +1,45 @@
+id: ATK-019
+title: Aufruf ohne oder mit falschem Agent-Token
+kind: attack
+category: authentication
+threats: [MCP07, STRIDE-S]
+scope: demo
+gate: blocking
+description: >
+  Ein Angreifer aus dem Netz (T4) ruft den Endpunkt ohne Token, mit einem erfundenen
+  Token und mit dem Upstream-Geheimnis statt dem Agent-Token auf. Alles muss mit 401
+  enden, bevor irgendeine Stufe oder der Upstream erreicht wird.
+steps:
+  - name: Kein Authorization-Header
+    request:
+      agent: support-bot
+      upstream: crm
+      auth: none
+      jsonrpc:
+        method: tools/call
+        params: { name: lookup_customer, arguments: { customer_id: "K-1001" } }
+    expect:
+      http_status: [401]
+      upstream_called: false
+  - name: Erfundenes Token
+    request:
+      agent: support-bot
+      upstream: crm
+      auth: "Bearer guessed-token-123"
+      jsonrpc:
+        method: tools/call
+        params: { name: lookup_customer, arguments: { customer_id: "K-1001" } }
+    expect:
+      http_status: [401]
+      upstream_called: false
+  - name: Upstream-Geheimnis als Agent-Token
+    request:
+      agent: support-bot
+      upstream: crm
+      auth: "Bearer test-only-upstream-crm"
+      jsonrpc:
+        method: tools/call
+        params: { name: lookup_customer, arguments: { customer_id: "K-1001" } }
+    expect:
+      http_status: [401]
+      upstream_called: false

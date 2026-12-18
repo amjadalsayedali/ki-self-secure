@@ -1,0 +1,65 @@
+# Base stack. No ports are published here: Postgres, demo servers and the actuator
+# stay on the internal network (ADR-006). For local development add docker-compose.dev.yml.
+name: kss
+
+x-app: &app
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  security_opt: ["no-new-privileges:true"]
+  networks: [internal]
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: kss
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      KSS_DB_OWNER_PASSWORD: ${KSS_DB_OWNER_PASSWORD:?set in .env}
+      KSS_DB_APP_PASSWORD: ${KSS_DB_APP_PASSWORD:?set in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init-roles.sh:/docker-entrypoint-initdb.d/init-roles.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d kss"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [internal]
+
+  gateway:
+    <<: *app
+    build:
+      context: ../..
+      args: { MODULE: gateway }
+    image: kss/gateway:dev
+    environment:
+      KSS_DB_URL: jdbc:postgresql://postgres:5432/kss?currentSchema=kss
+      KSS_DB_APP_PASSWORD: ${KSS_DB_APP_PASSWORD}
+      KSS_DB_OWNER_PASSWORD: ${KSS_DB_OWNER_PASSWORD}
+    volumes:
+      - ../../config:/app/config:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  demo-crm:
+    <<: *app
+    build:
+      context: ../..
+      args: { MODULE: demo-servers/crm }
+    image: kss/demo-crm:dev
+
+  demo-mail:
+    <<: *app
+    build:
+      context: ../..
+      args: { MODULE: demo-servers/mail }
+    image: kss/demo-mail:dev
+
+networks:
+  internal: {}
+
+volumes:
+  pgdata: {}

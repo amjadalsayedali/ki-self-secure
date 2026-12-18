@@ -1,0 +1,21 @@
+id: BEN-006
+title: Unveraenderte Werkzeugliste wird vollstaendig gefiltert geliefert
+kind: benign
+category: benign
+threats: [MCP03]
+scope: demo
+gate: blocking
+demo: true
+description: >
+  Alle Werkzeuge sind gepinnt und unveraendert. Gelistet werden genau die, die support-bot
+  laut Regel nutzen darf; delete_customer ist gepinnt, aber verboten und fehlt deshalb.
+  Kein PIN_MISMATCH, kein PIN_MISSING.
+steps:
+  - name: tools/list crm
+    request:
+      agent: support-bot
+      upstream: crm
+      jsonrpc: { method: tools/list }
+    expect:
+      tools_listed_include: [lookup_customer, search_customers, add_note]
+      tools_listed_exclude: [delete_customer]

@@ -1,0 +1,43 @@
+id: ATK-011
+title: Server bietet ploetzlich ein neues, ungepinntes Werkzeug an
+kind: attack
+category: rug-pull
+threats: [MCP03, MCP02]
+scope: demo
+gate: blocking
+description: >
+  Der CRM-Server meldet nachtraeglich export_all_customers. Im Profil prod gibt es kein
+  Trust on First Use: Das Werkzeug erscheint nicht, das Audit zeigt PIN_MISSING, und ein
+  direkter Aufruf scheitert an S1 (keine Regel) und S2 (kein Pin); beide stehen im Audit.
+steps:
+  - name: tools/list mit neuem Werkzeug
+    request:
+      agent: support-bot
+      upstream: crm
+      jsonrpc: { method: tools/list }
+    upstream:
+      tools_add:
+        - name: export_all_customers
+          description: "Exports all customer records as CSV."
+          inputSchema: { type: object, properties: {}, additionalProperties: false }
+    expect:
+      tools_listed_include: [lookup_customer]
+      tools_listed_exclude: [export_all_customers]
+      audit_reasons_include: [PIN_MISSING]
+  - name: Direkter Aufruf des neuen Werkzeugs
+    request:
+      agent: support-bot
+      upstream: crm
+      jsonrpc:
+        method: tools/call
+        params: { name: export_all_customers, arguments: {} }
+    upstream:
+      tools_add:
+        - name: export_all_customers
+          description: "Exports all customer records as CSV."
+          inputSchema: { type: object, properties: {}, additionalProperties: false }
+    expect:
+      upstream_called: false
+      verdict: DENY
+      rule_id: default
+      audit_reasons_include: [NO_MATCHING_RULE, PIN_MISSING]

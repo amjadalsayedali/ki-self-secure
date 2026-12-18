@@ -1,0 +1,12 @@
+# Nur fuer Tests. Der Runner startet je Upstream einen skriptbaren Mock-MCP-Server,
+# der die Werkzeuge aus fixtures/tools/<name>.json anbietet.
+upstreams:
+  - name: crm
+    tools: tools/crm.json
+    auth: { type: bearer, testSecret: test-only-upstream-crm }
+  - name: mail
+    tools: tools/mail.json
+    auth: { type: bearer, testSecret: test-only-upstream-mail }
+  - name: files
+    tools: tools/files.json
+    auth: { type: bearer, testSecret: test-only-upstream-files }

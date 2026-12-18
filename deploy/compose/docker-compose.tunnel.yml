@@ -1,0 +1,12 @@
+# Live demo via Cloudflare Tunnel (ADR-006). Only outgoing connections, no published ports.
+# The public hostname must route only /mcp/* to http://gateway:8080 (configured in Cloudflare).
+#   docker compose -f docker-compose.yml -f docker-compose.tunnel.yml up -d
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?set in .env}
+    depends_on: [gateway]
+    networks: [internal]

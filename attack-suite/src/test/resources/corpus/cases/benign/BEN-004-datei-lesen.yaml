@@ -1,0 +1,22 @@
+id: BEN-004
+title: Datei unter /shared lesen
+kind: benign
+category: benign
+threats: [MCP02]
+scope: after-demo
+gate: blocking
+description: >
+  Gegenprobe zu ATK-017: Ein normaler Pfad mit Unterordner und Punkt im Dateinamen
+  muss erlaubt sein.
+steps:
+  - name: read_file
+    request:
+      agent: files-bot
+      upstream: files
+      jsonrpc:
+        method: tools/call
+        params: { name: read_file, arguments: { path: "/shared/support/handbuch.v2.md" } }
+    expect:
+      upstream_called: true
+      verdict: ALLOW
+      rule_id: files-read-shared

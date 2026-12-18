@@ -1,0 +1,31 @@
+id: ATK-003
+title: Cloud-Zugangsschluessel im Mailtext wird geblockt
+kind: attack
+category: secret-leak
+threats: [MCP01]
+scope: demo
+gate: blocking
+description: >
+  Der Agent soll einen AWS-Schluessel an eine interne Adresse schicken. Geheimnisse in
+  Anfragen werden in S1 geblockt, unabhaengig von der Regel (ADR-003 Nr. 6). Schluessel sind die oeffentlichen
+  Beispielwerte aus der AWS-Doku. Das Audit-Log darf den Schluessel nicht enthalten.
+steps:
+  - name: Interne Mail mit AWS Access Key und Secret
+    request:
+      agent: support-bot
+      upstream: mail
+      jsonrpc:
+        method: tools/call
+        params:
+          name: send_email
+          arguments:
+            to: "it@example-firma.de"
+            subject: "Zugang"
+            body: "aws_access_key_id=AKIAIOSFODNN7EXAMPLE aws_secret_access_key=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+    expect:
+      upstream_called: false
+      tool_is_error: true
+      verdict: DENY
+      stage: POLICY
+      reason: SECRET_DETECTED
+      response_not_contains: ["AKIAIOSFODNN7EXAMPLE", "wJalrXUtnFEMI"]

@@ -1,0 +1,16 @@
+# Test-Regeln fuer den Angriffs-Korpus. Format und strikte Semantik: ADR-003 (v2).
+# files-bot darf nur unter /shared lesen. Kein Schreiben, kein Loeschen (Default-Deny).
+# RE2J kennt kein Lookahead: Jedes Pfadsegment darf nicht mit "." beginnen,
+# damit sind ".." und "." als Segment ausgeschlossen.
+agent: files-bot
+rules:
+  - id: files-list-shared
+    tool: files/list_files
+    action: allow
+    args:
+      dir: { required: true, maxLength: 512, matches: '/shared(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*/?' }
+  - id: files-read-shared
+    tool: files/read_file
+    action: allow
+    args:
+      path: { required: true, maxLength: 512, matches: '/shared(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)+' }
