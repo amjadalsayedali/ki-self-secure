@@ -14,7 +14,13 @@ Eigene kleine Policy-Engine; Regeln in `config/policies/<agent>.yaml`, beim Star
 3. Bei Arrays muss die Bedingung für **jedes** Element gelten.
 4. `maxLength` wird **vor** `matches` geprüft. Regex mit RE2J, immer vollständig verankert (`^…$` wird erzwungen).
 5. Bedingungen: `matches`, `equals`, `in`, `maxLength`, `any` (Argument erlaubt ohne Prüfung, bewusst sichtbar im Review). Keine Skriptsprache.
-6. Werte, die wie Geheimnisse aussehen (API-Key-Muster), ⇒ `DENY SECRET_DETECTED`, unabhängig von der Regel.
+5a. **Regel ohne `args`:** `action: deny` passt auf jeden Aufruf des Werkzeugs, egal mit welchen Argumenten. `allow`/`approve` ohne `args` passen nur auf Aufrufe **ohne** Argumente (strikt).
+5b. Jeder Eintrag unter `args` braucht mindestens eine inhaltliche Bedingung: `matches`, `equals`, `in` oder ausdrücklich `any: true`. `required`/`maxLength` allein sind ungültig (Startfehler).
+6. Vor der Regelauswertung prüft S1 **alle** Argumentwerte (rekursiv) auf sensible Daten, unabhängig von der Regel:
+   - API-Key-/Token-Muster (AWS, GitHub, generische `sk-…`, private Schlüssel) ⇒ `DENY SECRET_DETECTED`
+   - IBAN (Regex **plus** Prüfsumme Mod 97, damit Zufallszahlen keinen Fehlalarm geben) ⇒ `DENY PII_DETECTED`
+   Kodierte Varianten (Base64, gestückelt) erkennt das MVP nicht (ATK-007 bleibt informative).
+7. Reihenfolge der Gründe bei mehreren Treffern: `SECRET_DETECTED`/`PII_DETECTED` vor Regel-Ergebnis; `rule_id` ist dann `sensitive-data`.
 
 ```yaml
 agent: support-bot

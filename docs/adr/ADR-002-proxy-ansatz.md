@@ -8,7 +8,7 @@ Die Firewall muss jede MCP-Nachricht lesen, prüfen und weiterleiten. MCP änder
 ## Entscheidung
 1. **Der Gateway-Kern liest JSON-RPC selbst** (Jackson 3), kein MCP-SDK.
 2. **Ein Endpunkt pro Upstream:** `/mcp/{upstream}`. Der Agent registriert jeden Upstream einzeln. Kein Zusammenführen.
-3. **Nur MCP 2026-07-28** über Streamable HTTP mit JSON-Antworten (ADR-005). `server/discover` und `ping` beantwortet die Firewall selbst.
+3. **Nur MCP 2026-07-28** über Streamable HTTP mit JSON-Antworten (ADR-005). `server/discover` beantwortet die Firewall selbst (`ping` gibt es in 2026-07-28 nicht mehr).
 4. Die Firewall leitet die **geparste und neu serialisierte** Nachricht weiter, nie Original-Bytes. Doppelte Schlüssel und Batches werden abgelehnt.
 5. Unbekannte Methoden ⇒ `-32601` (Default-Deny).
 
