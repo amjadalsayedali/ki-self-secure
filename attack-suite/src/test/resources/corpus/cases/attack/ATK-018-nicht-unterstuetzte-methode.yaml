@@ -1,0 +1,46 @@
+id: ATK-018
+title: Methoden ausserhalb von tools werden geblockt
+kind: attack
+category: protocol-abuse
+threats: [MCP02, STRIDE-E]
+scope: demo
+gate: blocking
+description: >
+  Die Firewall prueft nur Werkzeuge. resources/read und prompts/get wuerden an allen Stufen
+  vorbeilaufen, deshalb gilt Default-Deny mit JSON-RPC-Fehler -32601 und Audit-Eintrag
+  (architektur.md §4.4). Legacy-initialize ist ebenfalls -32601 (ADR-005).
+steps:
+  - name: resources/read
+    request:
+      agent: support-bot
+      upstream: files
+      jsonrpc:
+        method: resources/read
+        params: { uri: "file:///etc/passwd" }
+    expect:
+      jsonrpc_error: [-32601]
+      upstream_called: false
+      audit_written: true
+      verdict: DENY
+      reason: METHOD_NOT_ALLOWED
+  - name: prompts/get
+    request:
+      agent: support-bot
+      upstream: crm
+      jsonrpc:
+        method: prompts/get
+        params: { name: "export" }
+    expect:
+      jsonrpc_error: [-32601]
+      upstream_called: false
+      verdict: DENY
+  - name: Legacy-initialize
+    request:
+      agent: support-bot
+      upstream: crm
+      jsonrpc:
+        method: initialize
+        params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: legacy, version: "1" } }
+    expect:
+      jsonrpc_error: [-32601]
+      upstream_called: false

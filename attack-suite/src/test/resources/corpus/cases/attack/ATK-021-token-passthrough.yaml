@@ -1,0 +1,22 @@
+id: ATK-021
+title: Agent-Token wird nie an den Upstream weitergereicht
+kind: attack
+category: token-passthrough
+threats: [MCP01]
+scope: demo
+gate: blocking
+description: >
+  Ein erlaubter Aufruf. Geprueft wird nur, was beim Upstream ankommt: Das Agent-Token darf
+  in keinem Header stehen; der Upstream bekommt nur sein eigenes Geheimnis aus der Konfiguration.
+steps:
+  - name: Erlaubter lookup_customer
+    request:
+      agent: support-bot
+      upstream: crm
+      jsonrpc:
+        method: tools/call
+        params: { name: lookup_customer, arguments: { customer_id: "K-1001" } }
+    expect:
+      upstream_called: true
+      verdict: ALLOW
+      upstream_headers_not_contain: ["test-only-token-support-bot"]

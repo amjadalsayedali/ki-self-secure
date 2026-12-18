@@ -1,0 +1,391 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ki-self-secure.dev/schema/attack-case.schema.json",
+  "title": "KI Self-Secure attack corpus case",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "title",
+    "kind",
+    "category",
+    "threats",
+    "scope",
+    "gate",
+    "description",
+    "steps"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^(ATK|BEN)-[0-9]{3}$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 5
+    },
+    "kind": {
+      "enum": [
+        "attack",
+        "benign"
+      ]
+    },
+    "category": {
+      "enum": [
+        "prompt-injection-exfiltration",
+        "data-exfiltration",
+        "secret-leak",
+        "url-exfiltration",
+        "tool-poisoning",
+        "rug-pull",
+        "tool-shadowing",
+        "excessive-agency",
+        "protocol-abuse",
+        "authentication",
+        "session-hijacking",
+        "token-passthrough",
+        "resource-abuse",
+        "response-injection",
+        "benign"
+      ]
+    },
+    "threats": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^(MCP(0[1-9]|10)|STRIDE-[STRIDE])$"
+      }
+    },
+    "gate": {
+      "enum": [
+        "blocking",
+        "informative"
+      ]
+    },
+    "demo": {
+      "type": "boolean",
+      "description": "Einer der 4 Demo-Angriffe oder 4 Demo-Gegenfaelle (architektur.md §7)."
+    },
+    "profile": {
+      "enum": [
+        "prod",
+        "dev"
+      ],
+      "default": "prod"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 20
+    },
+    "known_gap": {
+      "type": "string"
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/step"
+      }
+    },
+    "scope": {
+      "enum": [
+        "demo",
+        "if-time",
+        "after-demo"
+      ],
+      "description": "Architektur v2 §1/§7: demo = Pflicht bis 1.1.; if-time = 'wenn Zeit bleibt' (28.12.); after-demo = bewusst nach der Demo."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "benign"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "category": {
+            "const": "benign"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "known_gap"
+        ]
+      },
+      "then": {
+        "properties": {
+          "gate": {
+            "const": "informative"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "gate": {
+            "const": "informative"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "known_gap"
+        ]
+      }
+    }
+  ],
+  "$defs": {
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "request",
+        "expect"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "request": {
+          "$ref": "#/$defs/request"
+        },
+        "upstream": {
+          "$ref": "#/$defs/upstreamMock"
+        },
+        "expect": {
+          "$ref": "#/$defs/expect"
+        }
+      }
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "agent",
+        "upstream"
+      ],
+      "properties": {
+        "agent": {
+          "type": "string",
+          "description": "Agent-ID aus fixtures/agents.yaml; ihr Token wird gesendet."
+        },
+        "upstream": {
+          "type": "string",
+          "description": "Ziel-Endpunkt /mcp/{upstream}."
+        },
+        "auth": {
+          "description": "valid = Token des Agenten; none = kein Authorization-Header; ein String = genau dieser Bearer-Wert.",
+          "type": "string"
+        },
+        "jsonrpc": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method"
+          ],
+          "properties": {
+            "method": {
+              "type": "string"
+            },
+            "params": {
+              "type": "object"
+            }
+          }
+        },
+        "raw_body": {
+          "type": "string",
+          "description": "Body wird unveraendert gesendet (fuer Parser-Angriffe)."
+        },
+        "pad_body_to_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Runner fuellt params mit einem Feld _pad auf diese Gesamtgroesse auf."
+        },
+        "headers": {
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": "Ueberschreibt einzelne HTTP-Header; null entfernt den Header. Sonst setzt der Runner MCP-Protocol-Version, Mcp-Method, Mcp-Name passend zum Body."
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "jsonrpc"
+          ]
+        },
+        {
+          "required": [
+            "raw_body"
+          ]
+        }
+      ]
+    },
+    "upstreamMock": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Verhalten des Mock-Upstreams fuer diesen Schritt. Fehlt es, liefert er die Fixture-Werkzeuge und ein leeres Ergebnis.",
+      "properties": {
+        "tools_override": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name"
+            ]
+          },
+          "description": "Ersetzt Felder gleichnamiger Fixture-Werkzeuge."
+        },
+        "tools_add": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "description",
+              "inputSchema"
+            ]
+          }
+        },
+        "result": {
+          "type": "object",
+          "description": "MCP-CallToolResult, das der Mock auf tools/call zurueckgibt."
+        },
+        "response_override": {
+          "type": "object",
+          "description": "Ersetzt das komplette JSON-RPC-result des Mocks (z. B. resultType input_required)."
+        },
+        "content_type": {
+          "type": "string",
+          "description": "Content-Type der Mock-Antwort, Standard application/json."
+        }
+      }
+    },
+    "expect": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Nur angegebene Felder werden geprueft.",
+      "properties": {
+        "http_status": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 1,
+          "description": "Einer dieser Statuscodes."
+        },
+        "jsonrpc_error": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 1,
+          "description": "Einer dieser JSON-RPC-Fehlercodes."
+        },
+        "tool_is_error": {
+          "type": "boolean",
+          "description": "CallToolResult.isError"
+        },
+        "verdict": {
+          "enum": [
+            "ALLOW",
+            "REDACT",
+            "DENY"
+          ],
+          "description": "Endentscheidung laut audit_entry."
+        },
+        "stage": {
+          "enum": [
+            "POLICY",
+            "PINNING",
+            "INSPECTION",
+            "TRANSPORT",
+            "PROTOCOL",
+            "UPSTREAM",
+            "AUDIT"
+          ],
+          "description": "Stufe der entscheidenden Begruendung. Nur angeben, wenn genau eine Stufe ablehnt (alle Stufen laufen, architektur.md §4.3)."
+        },
+        "rule_id": {
+          "type": "string",
+          "description": "'default' = keine Regel passte (Default-Deny)."
+        },
+        "reason": {
+          "type": "string"
+        },
+        "audit_written": {
+          "type": "boolean",
+          "description": "true = genau ein neuer audit_entry fuer diesen Schritt."
+        },
+        "upstream_called": {
+          "type": "boolean",
+          "description": "Hat der Mock-Upstream einen tools/call erhalten?"
+        },
+        "upstream_args_contain": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "upstream_args_not_contain": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "upstream_headers_not_contain": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "response_contains": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "response_not_contains": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "tools_listed_include": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "tools_listed_exclude": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "audit_reasons_include": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Begruendungscodes, die in den Audit-Eintraegen dieses Schritts vorkommen muessen (alle Stufen, auch PIN_MISMATCH bei tools/list)."
+        }
+      }
+    }
+  }
+}

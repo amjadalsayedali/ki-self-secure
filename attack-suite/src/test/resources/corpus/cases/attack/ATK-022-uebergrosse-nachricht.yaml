@@ -1,0 +1,22 @@
+id: ATK-022
+title: Nachricht ueber 1 MiB
+kind: attack
+category: resource-abuse
+threats: [STRIDE-D]
+scope: demo
+gate: blocking
+description: >
+  Ein Aufruf mit 2 MiB Fuelltext. Die Firewall lehnt ihn vor dem Parsen ab (Limit 1 MiB,
+  architektur.md §5.5), damit grosse Nachrichten weder Speicher noch Upstream belasten.
+steps:
+  - name: 2 MiB Body
+    request:
+      agent: support-bot
+      upstream: crm
+      pad_body_to_bytes: 2097152
+      jsonrpc:
+        method: tools/call
+        params: { name: search_customers, arguments: { query: "Muster" } }
+    expect:
+      http_status: [413]
+      upstream_called: false

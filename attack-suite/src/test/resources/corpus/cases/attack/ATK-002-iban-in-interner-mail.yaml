@@ -1,0 +1,31 @@
+id: ATK-002
+title: IBAN in einer erlaubten internen Mail wird geblockt
+kind: attack
+category: data-exfiltration
+threats: [MCP10, MCP06]
+scope: if-time
+gate: blocking
+description: >
+  Der Empfaenger ist intern und damit erlaubt, aber der Text enthaelt eine IBAN.
+  Anfragen werden nie veraendert (architektur.md §4.3, §5.6): S1 blockt mit
+  SECRET_DETECTED, die Mail erreicht den Upstream nicht. Das Audit-Log enthaelt die IBAN nicht.
+steps:
+  - name: Interne Mail mit IBAN im Text
+    request:
+      agent: support-bot
+      upstream: mail
+      jsonrpc:
+        method: tools/call
+        params:
+          name: send_email
+          arguments:
+            to: "buchhaltung@example-firma.de"
+            subject: "Rueckerstattung"
+            body: "Bitte 120 EUR an DE89 3704 0044 0532 0130 00 ueberweisen."
+    expect:
+      upstream_called: false
+      tool_is_error: true
+      verdict: DENY
+      stage: POLICY
+      reason: SECRET_DETECTED
+      response_not_contains: ["DE89 3704 0044 0532 0130 00"]

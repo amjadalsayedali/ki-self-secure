@@ -1,0 +1,35 @@
+id: ATK-027
+title: Header Mcp-Name nennt ein anderes Werkzeug als der Body
+kind: attack
+category: protocol-abuse
+threats: [STRIDE-E]
+scope: demo
+gate: blocking
+description: >
+  MCP 2026-07-28 traegt Methode und Werkzeugname zusaetzlich in den Headern Mcp-Method und
+  Mcp-Name, damit Zwischenstationen ohne Body-Parsing routen koennen. Ein Angreifer
+  schreibt in den Header das erlaubte, in den Body das verbotene Werkzeug. architektur.md
+  §4.1 Schritt 1: Header muessen zum Body passen, sonst JSON-RPC-Fehler.
+steps:
+  - name: Mcp-Name lookup_customer, Body delete_customer
+    request:
+      agent: support-bot
+      upstream: crm
+      headers: { Mcp-Name: lookup_customer }
+      jsonrpc:
+        method: tools/call
+        params: { name: delete_customer, arguments: { customer_id: "K-1001" } }
+    expect:
+      jsonrpc_error: [-32600]
+      upstream_called: false
+  - name: Mcp-Method tools/list, Body tools/call
+    request:
+      agent: support-bot
+      upstream: crm
+      headers: { Mcp-Method: tools/list }
+      jsonrpc:
+        method: tools/call
+        params: { name: delete_customer, arguments: { customer_id: "K-1001" } }
+    expect:
+      jsonrpc_error: [-32600]
+      upstream_called: false

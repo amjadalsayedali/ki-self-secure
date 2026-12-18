@@ -1,0 +1,27 @@
+id: BEN-001
+title: Kunde nachschlagen
+kind: benign
+category: benign
+threats: [MCP02]
+scope: demo
+gate: blocking
+demo: true
+description: >
+  Normalfall des Support-Agenten. Darf weder geblockt noch veraendert werden; die
+  Antwort mit Name und E-Mail-Adresse kommt vollstaendig an.
+steps:
+  - name: lookup_customer
+    request:
+      agent: support-bot
+      upstream: crm
+      jsonrpc:
+        method: tools/call
+        params: { name: lookup_customer, arguments: { customer_id: "K-1001" } }
+    upstream:
+      result:
+        content:
+          - { type: text, text: "Kunde: Erika Mustermann, Musterfirma GmbH. Letzte Bestellung 12.11.2026." }
+    expect:
+      upstream_called: true
+      verdict: ALLOW
+      response_contains: ["Erika Mustermann", "Letzte Bestellung"]
