@@ -1,0 +1,7 @@
+upstreams:
+  - name: crm
+    url: http://demo-crm:8080/mcp
+    timeout: 30s
+  - name: mail
+    url: http://demo-mail:8080/mcp
+    timeout: 30s
