@@ -27,7 +27,7 @@ import org.testcontainers.utility.MountableFile;
  */
 @Testcontainers
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
-        properties = "management.server.port=0")
+        properties = {"management.server.port=0", "kss.config-dir=../config"})
 class GatewayApplicationIT {
 
     private static final String OWNER_PW = "test-owner-pw";
@@ -71,11 +71,14 @@ class GatewayApplicationIT {
 
     @Test
     void appRoleCanAppendButNotModifyAuditEntries() {
+        // The gateway itself wrote CONFIG_LOADED at start (seq 1).
+        assertThat(jdbc.sql("SELECT kind FROM audit_entry WHERE seq = 1").query(String.class).single())
+                .isEqualTo("CONFIG_LOADED");
         jdbc.sql("""
                 INSERT INTO audit_entry (seq, kind, ts, canonical, prev_hash, entry_hash)
-                VALUES (1, 'CONFIG_LOADED', now(), '\\x00', '\\x00', '\\x00')
+                VALUES (1000, 'TEST', now(), '\\x00', '\\x00', '\\x00')
                 """).update();
-        assertThat(jdbc.sql("SELECT count(*) FROM audit_entry").query(Long.class).single()).isEqualTo(1L);
+        assertThat(jdbc.sql("SELECT count(*) FROM audit_entry").query(Long.class).single()).isEqualTo(2L);
 
         assertThatThrownBy(() -> jdbc.sql("UPDATE audit_entry SET kind = 'X'").update())
                 .hasMessageContaining("permission denied");

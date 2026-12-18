@@ -4,8 +4,10 @@ Security gateway ("MCP firewall") between AI agents and MCP servers. It inspects
 MCP 2026-07-28 message, enforces policy as code (default deny), pins tool definitions
 against rug pulls and writes a hash-chained audit log.
 
-> Status: repository scaffold (T-02). The gateway starts and connects to PostgreSQL,
-> but does not proxy MCP traffic yet.
+> Status: firewall core (T-05). The gateway proxies `tools/list` and `tools/call` (MCP 2026-07-28),
+> enforces S1 rules (default deny, strict arguments, secrets and IBANs in requests), S2 tool pinning
+> and writes a hash-chained audit log. All 26 demo-scope cases of the attack corpus pass in CI.
+> Not built yet: S3 response redaction, URL allowlist, approval workflow, rate limits.
 
 ## Modules
 
@@ -27,6 +29,19 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 ```
 
 Health: `curl http://127.0.0.1:8082/actuator/health`
+
+## Operator commands
+
+The gateway jar doubles as a CLI (same configuration and database settings as the service):
+
+```bash
+java -jar gateway.jar pin snapshot crm   # print pins for review; refuses suspicious tools (exit 2)
+java -jar gateway.jar audit verify       # recompute the hash chain, report gaps and edited rows
+java -jar gateway.jar audit export       # JSON Lines plus a final head line to store elsewhere
+```
+
+The attack corpus runs against the real gateway in `gateway/src/test/java/.../corpus/AttackCorpusIT.java`;
+its report lands in `gateway/target/attack-corpus-report.md`.
 
 ## Repository layout
 
