@@ -60,6 +60,12 @@ class ResponseRedactorTest {
     }
 
     @Test
+    void redactsShiftedBase64RunIncludingGluedOnLetters() {
+        Decision d = stage.onResponse(null, text("Referenz: IBNREU4OTM3MDQwMDQ0MDUzMjAxMzAwMA Ende"));
+        assertThat(textOf(d)).isEqualTo("Referenz: [REDACTED:IBAN] Ende");
+    }
+
+    @Test
     void redactsNestedStructuredContent() {
         JsonNode in = Json.STRICT.readTree(
                 "{\"content\":[],\"structuredContent\":{\"customer\":{\"notes\":[\"ok\",\"xoxb-1234567890-abcdef\"]}}}");
