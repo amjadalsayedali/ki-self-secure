@@ -24,7 +24,7 @@ Maßstab: Was fachlich trägt **und** bis 30.12. stabil läuft. Nur das wird im 
 
 | Wenn Zeit bleibt (28.12., sonst Januar) | Bewusst nach der Demo |
 |---|---|
-| S3: Secrets + IBAN in **Antworten** schwärzen; dazu URL-Allowlist und Base64-Dekodierung in S1 (**gebaut, T-10**) | Freigabe/Admin-UI (S4), PII-Erkennung, Injection-Markierung, `demo-files`, SSE, SBOM, ArchUnit, Grafana/OTel, Helm/Terraform, Rate-Limit |
+| S3: Secrets, IBAN und Injection-Sätze in **Antworten** schwärzen; URL-Allowlist und Base64-Dekodierung in S1 (**gebaut, T-10**) | Freigabe/Admin-UI (S4), PII-Erkennung, `demo-files`, SSE, SBOM, ArchUnit, Grafana/OTel, Helm/Terraform, Rate-Limit |
 
 ## 2. Überblick
 
@@ -52,7 +52,7 @@ Grundsätze: **Default-Deny**, **Fail-Closed**, **kein Vertrauen ins Modell**, *
 | `pipeline` | Stufen ausführen, Verdicts kombinieren, Fail-Closed | `InspectionPipeline`, `InspectionStage`, `Decision`, `CallContext` | ✔ |
 | `policy` | YAML-Regeln laden, validieren, auswerten (S1) | `PolicyLoader`, `PolicyEngine`, `Rule` | ✔ |
 | `pinning` | Tool-Listen-Cache je Upstream, Fingerabdrücke, Vergleich (S2) | `ToolCatalog`, `ToolFingerprinter`, `PinStore` | ✔ |
-| `inspection` | Detektoren (S1 auf Anfragen) und Schwärzen von Antworten (S3) | `Detector`, `SecretDetector`, `IbanDetector`, `ResponseRedactor`, `ResponseInspectionStage` | ✔ (T-10) |
+| `inspection` | Detektoren (S1 auf Anfragen) und Schwärzen von Antworten (S3) | `Detector`, `SecretDetector`, `IbanDetector`, `InjectionMarker`, `ResponseRedactor`, `ResponseInspectionStage` | ✔ (T-10) |
 | `audit` | Hash-Kette schreiben, `verify`, `export` | `AuditLog`, `AuditEntry`, `AuditVerifier` | ✔ |
 | `upstream` | Registry, HTTP-Client, Timeouts, Upstream-Zugang | `UpstreamRegistry`, `UpstreamClient` | ✔ |
 
@@ -79,7 +79,7 @@ Demo-Server werden **selbst** mit Spring MVC gebaut (ein Endpunkt, wenige Werkze
 4. **audit `DECISION`** synchron schreiben. Fehler ⇒ `DENY AUDIT_UNAVAILABLE`, **kein** Upstream-Aufruf.
 5. Bei `DENY` oder `REQUIRE_APPROVAL` (bis Januar wie DENY): Tool-Ergebnis `isError: true`, Text `"Blocked by KI Self-Secure (rule: mail-internal-only)"`.
 6. **upstream:** Aufruf mit Upstream-Zugang, nie mit Agent-Token. Timeout 30 s. Antwort mit `Content-Type: text/event-stream` oder `resultType: "input_required"` ⇒ verworfen, `isError` (Fail-Closed, W9).
-7. **S3** Antwort schwärzen (nur Antworten, nie Anfragen): Geheimnisse ⇒ `[REDACTED:SECRET]`, IBANs ⇒ `[REDACTED:IBAN]` in jedem String des Ergebnisses (auch `structuredContent`); eine Base64-Folge, die so etwas verbirgt, wird ganz ersetzt. Steckt es in einem Objekt-Schlüssel, wird die Antwort verworfen (`DENY`).
+7. **S3** Antwort schwärzen (nur Antworten, nie Anfragen): Geheimnisse ⇒ `[REDACTED:SECRET]`, IBANs ⇒ `[REDACTED:IBAN]` in jedem String des Ergebnisses (auch `structuredContent`); eine Base64-Folge, die so etwas verbirgt, wird ganz ersetzt. Steckt es in einem Objekt-Schlüssel, wird die Antwort verworfen (`DENY`). Sätze mit Injection-Mustern ⇒ `[REDACTED:PROMPT_INJECTION]` (ADR-003 „Markierung von Injection“). Jede Schwärzung steht in `_meta["dev.kiselfsecure/redactions"]`.
 8. **audit `RESULT`** (Erfolg/Fehler des Upstreams, ob geschwärzt). Schlägt das fehl, wird geloggt, aber nicht mehr verhindert (ehrliche Grenze, Bedrohungsmodell §5.4).
 
 ### 4.2 `tools/list` und `ToolCatalog`
@@ -179,7 +179,7 @@ Ungültige Konfiguration ⇒ Dienst startet nicht. SHA-256 der geladenen Konfigu
 | `PII_DETECTED` | S1 | IBAN (mit Mod-97-Prüfung) in Anfrage ⇒ DENY | ✔ |
 | `PII_REDACTED` | S3 | IBAN in Antwort geschwärzt | ✔ |
 | `URL_NOT_ALLOWED` | S1 | URL in Argument außerhalb der Allowlist (ADR-003 Nr. 8, `rule_id: url-allowlist`) | ✔ (T-10) |
-| `INJECTION_PATTERN` | S3 | Injection-Muster in Antwort | nach der Demo |
+| `INJECTION_PATTERN` | S3 | Satz mit Injection-Muster in Antwort durch `[REDACTED:PROMPT_INJECTION]` ersetzt; Regeln in ADR-003 „Markierung von Injection“ | ✔ (T-10) |
 | `METHOD_NOT_ALLOWED` | protocol | Methode nicht unterstützt (`-32601`) | ✔ |
 | `UPSTREAM_STREAM_REJECTED` | upstream | SSE oder `input_required` vom Upstream | ✔ |
 | `AUDIT_UNAVAILABLE` | audit | `DECISION` nicht schreibbar ⇒ DENY | ✔ |

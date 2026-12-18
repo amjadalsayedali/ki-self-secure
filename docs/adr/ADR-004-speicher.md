@@ -26,7 +26,7 @@ CREATE TABLE audit_entry (
 
 - **Schreiben synchron** in einer Transaktion: `pg_advisory_xact_lock(<konstante>)`, letzten `seq`/`entry_hash` lesen, neuen Eintrag schreiben, commit. Keine asynchrone Queue (würde bei Absturz Einträge verlieren).
 - **Zwei Einträge pro Aufruf:** `DECISION` vor dem Upstream-Aufruf (Fehler ⇒ DENY `AUDIT_UNAVAILABLE`, kein Upstream-Aufruf), `RESULT` danach.
-- `audit verify` rechnet nur über `canonical` und `prev_hash` und meldet: Bruch der Kette, Lücke in `seq`, `DECISION` ohne `RESULT` (Warnung).
+- `audit verify` rechnet über `canonical` und `prev_hash` **und** vergleicht die getypten Spalten mit den Werten in `canonical` (sonst bliebe ein `UPDATE` nur einer Spalte unbemerkt). Es meldet: Bruch der Kette, Lücke in `seq`, `DECISION` ohne `RESULT` (Warnung).
 - `audit export` liefert JSON Lines **und** am Ende den Kopf-Hash mit `seq` und Zeit, damit man ihn extern sichern kann (erkennt dann auch abgeschnittene Enden).
 - **Zwei DB-Rollen:** `kss_owner` (Flyway, DDL), `kss_app` (nur `INSERT`, `SELECT` auf `audit_entry`). Die App verbindet sich nur als `kss_app`.
 - Erster Eintrag: `prev_hash` = 32 Null-Bytes.

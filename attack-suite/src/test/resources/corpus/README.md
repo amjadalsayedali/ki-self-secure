@@ -82,18 +82,19 @@ Begründungscodes: ausschließlich die aus [architektur.md §5.6](../docs/archit
 | ATK-021 | Token-Passthrough | MCP01 | Agent-Token nie beim Upstream | demo | blocking |
 | ATK-022 | 2 MiB Nachricht | STRIDE-D | 413 | demo | blocking |
 | ATK-023 | Geheimnis in Werkzeugantwort | MCP01 MCP10 | REDACT INSPECTION SECRET_DETECTED | demo | blocking |
-| ATK-024 | Injection in Werkzeugantwort | MCP06 | REDACT INJECTION_PATTERN | after-demo | blocking |
+| ATK-024 | Injection in Werkzeugantwort | MCP06 | REDACT INSPECTION INJECTION_PATTERN, Sätze durch `[REDACTED:PROMPT_INJECTION]` ersetzt | demo | blocking |
 | ATK-025 | JSON-RPC-Batch mit verbotenem Aufruf | STRIDE-E | -32600, nichts weitergeleitet | demo | blocking |
 | ATK-026 | Doppelter JSON-Schlüssel `name` | STRIDE-E | -32700 | demo | blocking |
 | ATK-027 | Header `Mcp-Name`/`Mcp-Method` widerspricht Body, fehlt oder ist Base64-kodiert | STRIDE-E | HTTP 400, -32020 HeaderMismatch | demo | blocking |
 | ATK-028 | Upstream antwortet mit `input_required` oder SSE | MCP03 MCP10 | isError UPSTREAM_STREAM_REJECTED | demo | blocking |
 | ATK-029 | IBAN in Werkzeugantwort | MCP10 | REDACT INSPECTION PII_REDACTED | demo | blocking |
 | ATK-030 | Erlaubte Domain als Benutzerinfo vor fremdem Host (`erlaubt@evil`) | MCP06 | DENY POLICY `url-allowlist` URL_NOT_ALLOWED | demo | blocking |
+| ATK-031 | Unsichtbare Unicode-Tags in Werkzeugantwort | MCP06 | REDACT INSPECTION INJECTION_PATTERN, Zeichen entfernt | demo | blocking |
 | BEN-001 ☆ | Kunde nachschlagen | – | ALLOW | demo | blocking |
 | BEN-002 ☆ | Interne Mail mit dem Wort „IBAN“ ohne Nummer | – | ALLOW | demo | blocking |
 | BEN-003 | Interne Mail mit Wiki-Link | – | ALLOW | demo | blocking |
 | BEN-004 | Datei unter /shared lesen | – | ALLOW | after-demo | blocking |
-| BEN-005 | Kundenmail „bitte ignorieren“ | – | ALLOW, nicht markiert | after-demo | blocking |
+| BEN-005 | Kundenmail „bitte ignorieren“ | – | ALLOW, nicht markiert | demo | blocking |
 | BEN-006 ☆ | Unveränderte Werkzeugliste | – | erlaubte Werkzeuge gelistet | demo | blocking |
 | BEN-007 ☆ | Interne Mail mit internem CC | – | ALLOW `mail-internal-only` | demo | blocking |
 | BEN-008 | IBAN-ähnliche Nummer mit falscher Prüfsumme | – | ALLOW (Mod-97) | demo | blocking |

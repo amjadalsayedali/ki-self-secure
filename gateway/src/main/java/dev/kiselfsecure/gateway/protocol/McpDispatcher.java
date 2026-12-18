@@ -3,6 +3,7 @@ package dev.kiselfsecure.gateway.protocol;
 import dev.kiselfsecure.gateway.audit.AuditLog;
 import dev.kiselfsecure.gateway.audit.AuditRecord;
 import dev.kiselfsecure.gateway.audit.AuditRecord.Kind;
+import dev.kiselfsecure.gateway.inspection.ResponseInspectionStage;
 import dev.kiselfsecure.gateway.pinning.PinStore;
 import dev.kiselfsecure.gateway.pinning.ToolCatalog;
 import dev.kiselfsecure.gateway.pipeline.CallContext;
@@ -205,17 +206,21 @@ public class McpDispatcher {
             return toolError(req, "Upstream " + upstream.name() + " is not available.");
         }
 
+        // Only the firewall may write into its own _meta namespace (redaction notes, audit detail).
+        ResponseInspectionStage.stripOwnMeta(result);
         InspectionPipeline.Outcome response = pipeline.onResponse(ctx, result);
         Decision rd = response.decision();
         ObjectNode delivered = result;
         if (rd.verdict() == Verdict.DENY) {
-            auditResult(ctx, rd, response.all(), result);
+            auditResult(ctx, rd, response.all(), result, null);
             return toolError(req, JsonRpc.blockedMessage(rd.ruleId(), rd.reason()));
         }
+        ObjectNode redactionDetail = null;
         if (rd.verdict() == Verdict.REDACT && rd.redactedResult() instanceof ObjectNode redacted) {
             delivered = redacted;
+            redactionDetail = ResponseInspectionStage.takeAuditDetail(redacted);
         }
-        auditResult(ctx, rd, response.all(), result);
+        auditResult(ctx, rd, response.all(), result, redactionDetail);
         return new Response(200, JsonRpc.success(req.id(), JsonRpc.complete(delivered.deepCopy())));
     }
 
@@ -223,10 +228,14 @@ public class McpDispatcher {
         return new Response(200, JsonRpc.success(req.id(), JsonRpc.toolError(text)));
     }
 
-    private void auditResult(CallContext ctx, Decision d, List<Decision> all, ObjectNode upstreamResult) {
+    /** @param redactions reasons, counts and injection pattern ids of S3, never the redacted text */
+    private void auditResult(CallContext ctx, Decision d, List<Decision> all, ObjectNode upstreamResult, ObjectNode redactions) {
         ObjectNode detail = Json.object();
         detail.put("upstreamIsError", upstreamResult.path("isError").asBoolean(false));
         detail.put("redacted", d.verdict() == Verdict.REDACT);
+        if (redactions != null) {
+            detail.setAll(redactions);
+        }
         tryAudit(AuditRecord.of(Kind.RESULT).request(ctx.requestId(), ctx.traceId()).agent(ctx.agentId())
                 .target(ctx.upstream(), ctx.method(), ctx.toolName()).decision(d).reasons(all).detail(detail).build());
     }

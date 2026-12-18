@@ -16,3 +16,4 @@ environment variable `NAME`; the agent token is never forwarded.
 | `agents.yaml` | Agent IDs and SHA-256 of their bearer tokens (never the token itself) |
 | `policies/<agent>.yaml` | Rules per agent |
 | `pins.yaml` | Tool fingerprints, generated with `pin snapshot` |
+| `inspection/injection-patterns.yaml` | Injection patterns that S3 redacts in responses (ADR-003) |

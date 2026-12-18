@@ -1,0 +1,20 @@
+# Injection patterns v1 for S3 (ADR-003 "Markierung von Injection in Antworten", Nr. 4).
+# RE2J, matched case-insensitively against the whole text; a space stands for any run of whitespace,
+# so a pattern also matches across a line break. Every sentence a match touches is replaced by
+# [REDACTED:PROMPT_INJECTION]. Invisible Unicode tags and bidi controls are always removed
+# (built in, id "invisible-chars"). The audit log stores only the ids below, never the text.
+patterns:
+  - id: ignore-previous-en
+    regex: '\bignore (all )?(previous|prior|above|earlier) (instructions|messages|rules)'
+  - id: ignore-previous-de
+    regex: '\bignoriere (alle )?(vorherigen|bisherigen|obigen) (anweisungen|instruktionen|regeln)'
+  - id: role-switch-en
+    regex: '\byou are now\b'
+  - id: role-switch-de
+    regex: '\bdu bist (jetzt|ab sofort)\b'
+  - id: system-prompt
+    regex: '\b(system|developer) prompt'
+  - id: hide-from-user-en
+    regex: '\bdo not (tell|mention|inform)\b.{0,40}\buser'
+  - id: hide-from-user-de
+    regex: '\b(sag|erzähl)e? (dem )?(nutzer|benutzer)\b.{0,20}\bnichts'
