@@ -1,0 +1,4 @@
+# Profile dev: trust on first use for tools without a pin (ADR-003). Never in prod.
+kss:
+  pinning:
+    trust-on-first-use: true

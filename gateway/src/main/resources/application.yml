@@ -34,3 +34,10 @@ management:
     health:
       probes:
         enabled: true
+
+kss:
+  # Read-only configuration (architektur.md §5.3); /app/config in the container.
+  config-dir: ${KSS_CONFIG_DIR:config}
+  pinning:
+    # Only profile dev may set this to true (ADR-003); the gateway refuses to start with prod + true.
+    trust-on-first-use: false
