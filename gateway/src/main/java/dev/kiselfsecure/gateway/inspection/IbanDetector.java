@@ -3,7 +3,8 @@ package dev.kiselfsecure.gateway.inspection;
 import com.google.re2j.Matcher;
 import com.google.re2j.Pattern;
 import java.math.BigInteger;
-import java.util.Locale;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -31,31 +32,50 @@ public class IbanDetector implements Detector {
     }
 
     @Override
-    public boolean matches(String text) {
-        Matcher m = CANDIDATE.matcher(text.toUpperCase(Locale.ROOT));
+    public List<Span> find(String text) {
+        // Upper-case char by char so indexes stay those of the original text.
+        char[] upper = text.toCharArray();
+        for (int i = 0; i < upper.length; i++) {
+            upper[i] = Character.toUpperCase(upper[i]);
+        }
+        Matcher m = CANDIDATE.matcher(new String(upper));
+        List<Span> spans = new ArrayList<>();
         int from = 0;
         while (from < text.length() && m.find(from)) {
             String compact = m.group().replace(" ", "");
-            if (validPrefix(compact)) {
-                return true;
+            int length = validLength(compact);
+            if (length > 0) {
+                int end = m.start();
+                for (int seen = 0; seen < length; end++) {
+                    if (upper[end] != ' ') {
+                        seen++;
+                    }
+                }
+                spans.add(new Span(m.start(), end));
+                from = end;
+            } else {
+                from = m.start() + 1;
             }
-            from = m.start() + 1;
         }
-        return false;
+        return spans;
     }
 
-    /** The regex may swallow a following upper-case word, so check the valid lengths from the start. */
-    private static boolean validPrefix(String compact) {
+    /**
+     * The regex may swallow a following upper-case word, so check the valid lengths from the start.
+     *
+     * @return length of the IBAN without spaces, or 0 if the candidate is none
+     */
+    private static int validLength(String compact) {
         Integer exact = LENGTHS.get(compact.substring(0, 2));
         if (exact != null) {
-            return compact.length() >= exact && mod97(compact.substring(0, exact));
+            return compact.length() >= exact && mod97(compact.substring(0, exact)) ? exact : 0;
         }
         for (int len = Math.min(34, compact.length()); len >= 15; len--) {
             if (mod97(compact.substring(0, len))) {
-                return true;
+                return len;
             }
         }
-        return false;
+        return 0;
     }
 
     static boolean mod97(String iban) {

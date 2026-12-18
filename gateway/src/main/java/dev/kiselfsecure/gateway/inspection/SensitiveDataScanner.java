@@ -6,7 +6,10 @@ import java.util.Optional;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 
-/** Walks every string (keys and values) of a JSON tree and reports the first detector that fires. */
+/**
+ * Walks every string (keys and values) of a JSON tree and reports the first detector that fires.
+ * Base64-encoded text is decoded and checked as well (ATK-007).
+ */
 @Component
 public class SensitiveDataScanner {
 
@@ -27,11 +30,11 @@ public class SensitiveDataScanner {
             return false;
         }
         if (node.isString()) {
-            return d.matches(node.stringValue());
+            return EncodedText.contains(d, node.stringValue(), 0);
         }
         if (node.isObject()) {
             for (Map.Entry<String, JsonNode> e : node.properties()) {
-                if (d.matches(e.getKey()) || anyString(e.getValue(), d)) {
+                if (EncodedText.contains(d, e.getKey(), 0) || anyString(e.getValue(), d)) {
                     return true;
                 }
             }

@@ -1,11 +1,14 @@
 package dev.kiselfsecure.gateway.inspection;
 
 import com.google.re2j.Pattern;
+import com.google.re2j.Matcher;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
- * API keys, tokens and private keys (ADR-003 Nr. 6). Encoded variants (Base64, split) are
- * out of scope for the MVP.
+ * API keys, tokens and private keys (ADR-003 Nr. 6). Base64-encoded values are decoded by
+ * {@link EncodedText}; values split across several strings are not recognised.
  */
 public class SecretDetector implements Detector {
 
@@ -29,12 +32,15 @@ public class SecretDetector implements Detector {
     }
 
     @Override
-    public boolean matches(String text) {
+    public List<Span> find(String text) {
+        List<Span> spans = new ArrayList<>();
         for (Pattern p : PATTERNS) {
-            if (p.matcher(text).find()) {
-                return true;
+            Matcher m = p.matcher(text);
+            while (m.find()) {
+                spans.add(new Span(m.start(), m.end()));
             }
         }
-        return false;
+        spans.sort(Comparator.comparingInt(Span::start));
+        return spans;
     }
 }

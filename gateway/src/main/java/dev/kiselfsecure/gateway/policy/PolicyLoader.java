@@ -18,17 +18,26 @@ import tools.jackson.databind.JsonNode;
 /** Loads and validates {@code policies/<agent>.yaml} (ADR-003). Any error stops the start. */
 public final class PolicyLoader {
 
+    private static final Set<String> RESERVED_IDS = Set.of("default", "sensitive-data", "url-allowlist");
     private static final Set<String> RULE_KEYS = Set.of("id", "tool", "action", "args");
     private static final Set<String> ARG_KEYS = Set.of("required", "maxLength", "matches", "equals", "in", "any");
 
     private PolicyLoader() {}
 
+    /** Rules and URL allowlists per agent id. An agent without {@code urlAllowlist} has no URL check. */
+    public record Loaded(Map<String, List<Rule>> rules, Map<String, UrlAllowlist> urlAllowlists) {}
+
     /** @return rules per agent id, in file order */
     public static Map<String, List<Rule>> load(List<Path> files) {
+        return loadAll(files).rules();
+    }
+
+    public static Loaded loadAll(List<Path> files) {
         Map<String, List<Rule>> byAgent = new HashMap<>();
+        Map<String, UrlAllowlist> urls = new HashMap<>();
         for (Path file : files) {
             JsonNode root = ConfigFiles.readYaml(file);
-            ConfigFiles.requireKeys(root, file.toString(), Set.of("agent", "rules"));
+            ConfigFiles.requireKeys(root, file.toString(), Set.of("agent", "rules", "urlAllowlist"));
             String agent = ConfigFiles.requiredString(root, "agent", file.toString());
             if (byAgent.containsKey(agent)) {
                 throw new InvalidConfigException(file + ": second policy file for agent '" + agent + "'");
@@ -44,14 +53,17 @@ public final class PolicyLoader {
                 if (!ids.add(rule.id())) {
                     throw new InvalidConfigException(file + ": duplicate rule id '" + rule.id() + "'");
                 }
-                if ("default".equals(rule.id()) || "sensitive-data".equals(rule.id())) {
+                if (RESERVED_IDS.contains(rule.id())) {
                     throw new InvalidConfigException(file + ": rule id '" + rule.id() + "' is reserved");
                 }
                 parsed.add(rule);
             }
             byAgent.put(agent, List.copyOf(parsed));
+            if (root.has("urlAllowlist")) {
+                urls.put(agent, UrlAllowlist.parse(root.get("urlAllowlist"), file.toString()));
+            }
         }
-        return byAgent;
+        return new Loaded(Map.copyOf(byAgent), Map.copyOf(urls));
     }
 
     static Rule parseRule(JsonNode r, String file) {

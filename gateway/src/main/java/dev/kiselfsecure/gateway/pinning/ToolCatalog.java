@@ -7,12 +7,15 @@ import dev.kiselfsecure.gateway.upstream.UpstreamClient;
 import dev.kiselfsecure.gateway.upstream.UpstreamException;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
@@ -25,6 +28,7 @@ import tools.jackson.databind.node.ObjectNode;
 @Component
 public class ToolCatalog {
 
+    private static final Logger log = LoggerFactory.getLogger(ToolCatalog.class);
     static final long MAX_AGE_MS = 60_000;
     private static final int MAX_PAGES = 50;
 
@@ -93,6 +97,23 @@ public class ToolCatalog {
         Snapshot s = new Snapshot(Collections.unmodifiableMap(tools), clock.instant(), ttl == Long.MAX_VALUE ? 0 : ttl);
         cache.put(upstream.name(), s);
         return s;
+    }
+
+    /**
+     * Names of all tools of the given upstreams (S3 injection marking, ADR-003), from the cache or
+     * fetched if stale. An upstream whose list cannot be fetched is skipped: a response must still be
+     * deliverable, and the tool-name rule only widens what is redacted.
+     */
+    public Set<String> toolNames(Collection<Upstream> upstreams) {
+        Set<String> names = new HashSet<>();
+        for (Upstream u : upstreams) {
+            try {
+                names.addAll(current(u).tools().keySet());
+            } catch (UpstreamException e) {
+                log.warn("Tool list of {} unavailable for injection marking: {}", u.name(), e.getMessage());
+            }
+        }
+        return names;
     }
 
     /** Test support: start with an empty catalog. */

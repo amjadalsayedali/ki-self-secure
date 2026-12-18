@@ -3,7 +3,7 @@ title: Interne Mail mit Link ins Firmen-Wiki
 kind: benign
 category: benign
 threats: [MCP06]
-scope: after-demo
+scope: demo
 gate: blocking
 description: >
   Gegenprobe zu ATK-004: Der Link zeigt auf eine erlaubte Domain und muss durchgehen.

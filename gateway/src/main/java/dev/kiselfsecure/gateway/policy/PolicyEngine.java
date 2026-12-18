@@ -5,6 +5,7 @@ import dev.kiselfsecure.gateway.pipeline.StageId;
 import dev.kiselfsecure.gateway.support.ConfigFiles;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
@@ -14,16 +15,36 @@ import tools.jackson.databind.JsonNode;
 public class PolicyEngine {
 
     public static final String DEFAULT_RULE = "default";
+    public static final String URL_RULE = "url-allowlist";
 
     private final Map<String, List<Rule>> rulesByAgent;
+    private final Map<String, UrlAllowlist> urlAllowlists;
 
     @Autowired
     public PolicyEngine(ConfigFiles config) {
-        this(PolicyLoader.load(config.yamlFilesIn("policies")));
+        this(PolicyLoader.loadAll(config.yamlFilesIn("policies")));
+    }
+
+    public PolicyEngine(PolicyLoader.Loaded loaded) {
+        this.rulesByAgent = Map.copyOf(loaded.rules());
+        this.urlAllowlists = Map.copyOf(loaded.urlAllowlists());
     }
 
     public PolicyEngine(Map<String, List<Rule>> rulesByAgent) {
-        this.rulesByAgent = Map.copyOf(rulesByAgent);
+        this(new PolicyLoader.Loaded(rulesByAgent, Map.of()));
+    }
+
+    /**
+     * URL allowlist of the agent (ADR-003 Nr. 8). Agents without one get no URL check.
+     *
+     * @return {@code DENY URL_NOT_ALLOWED} if any argument holds a URL outside the list
+     */
+    public Optional<Decision> checkUrls(String agentId, JsonNode arguments) {
+        UrlAllowlist allowlist = urlAllowlists.get(agentId);
+        if (allowlist == null || allowlist.firstViolation(arguments).isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(Decision.deny(StageId.POLICY, URL_RULE, "URL_NOT_ALLOWED"));
     }
 
     public Decision evaluate(String agentId, String upstream, String tool, JsonNode arguments) {

@@ -1,6 +1,6 @@
 # ADR-003: Regeln und Pins als YAML-Dateien im Git
 
-**Status:** angenommen · **Datum:** 18.12.2026 · **Geändert:** 18.12.2026 (Review K5, W3, N1; Korpus ATK-006)
+**Status:** angenommen · **Datum:** 18.12.2026 · **Geändert:** 18.12.2026 (Review K5, W3, N1; Korpus ATK-006; T-10: Base64, URL-Allowlist, Injection-Markierung)
 
 ## Kontext
 Regeln müssen lesbar, versioniert und reviewbar sein ("Policy as Code"). Open Policy Agent wäre mächtig, aber im Sprint zu viel Lernaufwand. Die v1-Fassung ließ nicht genannte Argumente ungeprüft durch (BCC-Lücke, ATK-006).
@@ -19,11 +19,15 @@ Eigene kleine Policy-Engine; Regeln in `config/policies/<agent>.yaml`, beim Star
 6. Vor der Regelauswertung prüft S1 **alle** Argumentwerte (rekursiv) auf sensible Daten, unabhängig von der Regel:
    - API-Key-/Token-Muster (AWS, GitHub, generische `sk-…`, private Schlüssel) ⇒ `DENY SECRET_DETECTED`
    - IBAN (Regex **plus** Prüfsumme Mod 97, damit Zufallszahlen keinen Fehlalarm geben) ⇒ `DENY PII_DETECTED`
-   Kodierte Varianten (Base64, gestückelt) erkennt das MVP nicht (ATK-007 bleibt informative).
-7. Reihenfolge der Gründe bei mehreren Treffern: `SECRET_DETECTED`/`PII_DETECTED` vor Regel-Ergebnis; `rule_id` ist dann `sensitive-data`.
+   Base64-Folgen (Standard- oder URL-Alphabet, Padding optional, ab 16 Zeichen), die zu lesbarem UTF-8-Text dekodieren, werden dekodiert und ebenso geprüft, bis zu zwei Ebenen tief (ATK-007). Binärdaten (Bilder, Hashes) ergeben keinen lesbaren Text und bleiben unbeachtet. Über mehrere Argumente gestückelte Werte erkennt S1 nicht.
+7. Reihenfolge der Gründe bei mehreren Treffern: `SECRET_DETECTED`/`PII_DETECTED` vor URL-Allowlist vor Regel-Ergebnis; `rule_id` ist dann `sensitive-data` bzw. `url-allowlist`.
+8. **URL-Allowlist** (optional, je Agent): Steht `urlAllowlist` in der Regeldatei, muss **jede** URL (`schema://…`) in irgendeinem Argument (rekursiv, auch in `any: true`-Feldern) auf einen erlaubten Host zeigen, sonst `DENY URL_NOT_ALLOWED`, `rule_id: url-allowlist` (ATK-004, ATK-030, Gegenprobe BEN-003). Einträge: `https://host.example` oder `https://*.host.example` (nur Subdomains), optional mit Port; Schema und Port (Standardport eingesetzt) müssen passen, der Pfad zählt nicht. Benutzerinfo vor `@` wird übersprungen, `\` beendet den Host wie im Browser, Hosts mit anderen Zeichen als `a-z0-9.-` (IDN, IP-Literale, `%`-Escapes) passen nie. Ohne `urlAllowlist` keine URL-Prüfung. Nicht erkannt: URLs ohne Schema (`www.…`, `//…`) und kodierte URLs.
+9. Die IDs `default`, `sensitive-data` und `url-allowlist` sind reserviert.
 
 ```yaml
 agent: support-bot
+urlAllowlist:
+  - https://*.example-firma.de
 rules:
   - id: crm-read
     tool: crm/lookup_customer
@@ -79,6 +83,7 @@ Festgelegt am 18.12.2026 für PR #6.
 7. **Mehrere Gründe in einer Antwort:** In `reason` steht `SECRET_DETECTED` vor `PII_REDACTED` vor `INJECTION_PATTERN`. Das Audit listet alle Gründe.
 8. **Metadaten:** Bei jeder Schwärzung setzt die Firewall `_meta["dev.kiselfsecure/redactions"] = [{"reason": "...", "count": n}]`. Damit sieht ein Client, dass geschwärzt wurde, ohne den Inhalt zu kennen. Der Originaltext steht **nie** im Audit, dort stehen nur die IDs der Muster und die Anzahl.
 9. **Ehrliche Grenze:** Umschreibungen, andere Sprachen und kodierte Anweisungen rutschen durch. Die harte Grenze bleibt S1: Auch eine durchgerutschte Anweisung kann nur Werkzeuge aufrufen, die die Regeln erlauben.
+10. **Umsetzung (T-10):** Muster gelten über den ganzen Text, ein Leerzeichen im Muster steht für beliebigen Leerraum (auch Zeilenumbruch); ersetzt wird jeder Satz, den ein Treffer berührt. Werkzeugnamen kommen aus dem `ToolCatalog` aller Upstreams (bei Bedarf neu geholt; ist eine Liste nicht erreichbar, fehlen nur deren Namen). Neben `content[].text` wird auch der Text eingebetteter Ressourcen (`content[].resource.text`) geprüft. Zählweise in `_meta`: ersetzte Sätze; das Entfernen unsichtbarer Zeichen zählt je String als eine Schwärzung. Schlüssel mit `dev.kiselfsecure/` in `_meta` vom Upstream werden immer entfernt, damit kein Upstream eine Schwärzung vortäuschen kann. Ins Audit (`RESULT`, `detail`) kommen `redactions` und `injectionPatterns` (Muster-ID ⇒ Anzahl), nie Text.
 
 ## Folgen
 - + BCC-Schmuggel und Tool Shadowing über zusätzliche Argumente sind per Konstruktion geblockt.

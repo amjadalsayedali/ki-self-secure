@@ -31,13 +31,14 @@ The threats are mapped to the [OWASP MCP Top 10](https://owasp.org/www-project-m
 Firewall core, built and tested in CI:
 
 - [x] Proxy for `tools/list` and `tools/call`, MCP 2026-07-28 (stateless), per-agent bearer tokens
-- [x] **S1 policy:** YAML rules, default deny, strict argument matching (RE2J regexes), blocks secrets and IBANs in requests
+- [x] **S1 policy:** YAML rules, default deny, strict argument matching (RE2J regexes), URL allowlist, blocks secrets and IBANs in requests (also Base64-encoded)
 - [x] **S2 tool pinning:** SHA-256 over the canonical (RFC 8785) tool object, poisoned descriptions refused at pin time
+- [x] **S3 response inspection:** secrets and IBANs redacted, sentences with prompt-injection patterns or invisible Unicode replaced by `[REDACTED:PROMPT_INJECTION]`
 - [x] **Audit log:** hash chain in PostgreSQL, written *before* the upstream call, with `verify` and `export`
-- [x] **Attack suite:** 26 demo-scope cases (21 attacks, 5 benign) replayed against the real gateway in every CI run
+- [x] **Attack suite:** 35 demo-scope cases (28 attacks, 7 benign) replayed against the real gateway in every CI run
 - [x] Docker Compose stack, CI with tests, corpus check, Compose smoke test and Trivy image scan
 
-Not built yet: S3 response redaction, URL allowlist, human approval workflow, rate limits,
+Not built yet: human approval workflow, rate limits,
 the `send_email` tools of `demo-mail`, and the public live deployment.
 
 ## Architecture
@@ -51,7 +52,8 @@ flowchart LR
         S1 --> S2[S2 pinning<br/>tool fingerprints]
         S2 --> D{{audit DECISION}}
         D --> U[upstream client]
-        U --> R{{audit RESULT}}
+        U --> S3[S3 inspection<br/>redact responses]
+        S3 --> R{{audit RESULT}}
     end
     U -- "internal network" --> CRM[demo-crm]
     U -- "internal network" --> MAIL[demo-mail]
@@ -87,7 +89,7 @@ Team documentation in German: [architecture](docs/architektur.md), [threat model
 ## Attack test suite
 
 The corpus in [`attack-suite/src/test/resources/corpus`](attack-suite/src/test/resources/corpus) holds
-**27 attack cases and 8 benign cases** as YAML, validated against a JSON schema. Each case describes the
+**30 attack cases and 8 benign cases** as YAML, validated against a JSON schema. Each case describes the
 requests, what the (mock) tool server returns, and the expected verdict, reason code, audit entries and
 upstream traffic. Benign cases measure false alarms, e.g. an IBAN-like number that fails the checksum,
 or a customer text that happens to contain "ignore".
@@ -95,13 +97,14 @@ or a customer text that happens to contain "ignore".
 | Category | Examples | Blocked by |
 |---|---|---|
 | Prompt-injection exfiltration | CRM note tells the agent to mail data out; BCC smuggling; look-alike domain | S1 rules |
-| Sensitive data in requests | IBAN or cloud API key in an email body | S1 detectors |
+| Sensitive data in requests | IBAN or cloud API key in an email body, also Base64-encoded; link to a foreign host | S1 detectors, URL allowlist |
 | Rug pull | changed description, new schema field, `readOnlyHint` flipped, new unpinned tool | S2 pinning |
 | Tool poisoning / shadowing | instructions in plain text or invisible Unicode tags; CRM server also offers `send_email` | S2 pinning |
 | Excessive agency | support bot calls `delete_customer` | S1 rules |
 | Protocol abuse | JSON-RPC batch, duplicate keys, header/body mismatch, unsupported methods, > 1 MiB | transport, protocol |
 | Auth and tokens | missing or wrong token; agent token must never reach the upstream | transport |
 | Malicious upstream | upstream streams or asks the agent a question (`input_required`) | upstream client |
+| Data and instructions in responses | secret or IBAN in a tool result; "ignore all previous instructions" or invisible Unicode in an email | S3 redaction |
 
 `AttackCorpusIT` replays every case against a real gateway (PostgreSQL in Testcontainers, mock upstreams)
 and writes `gateway/target/attack-corpus-report.md` with hit rate and false-alarm rate. Demo-scope cases

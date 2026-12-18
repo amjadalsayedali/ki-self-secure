@@ -59,4 +59,45 @@ class DetectorTest {
                 .contains("SECRET_DETECTED");
         assertThat(scanner.scan(Json.STRICT.readTree("{\"t\":\"hello\"}"))).isEmpty();
     }
+
+    @Test
+    void scannerDecodesBase64() {
+        SensitiveDataScanner scanner = new SensitiveDataScanner();
+        // ATK-007: base64("DE89370400440532013000")
+        assertThat(scanner.scan(Json.STRICT.readTree("{\"body\":\"Referenz: REU4OTM3MDQwMDQ0MDUzMjAxMzAwMA==\"}")))
+                .contains("PII_DETECTED");
+        // URL-safe alphabet without padding, secret inside: base64url("key=AKIAIOSFODNN7EXAMPLE")
+        String encoded = java.util.Base64.getUrlEncoder().withoutPadding()
+                .encodeToString("key=AKIAIOSFODNN7EXAMPLE".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        assertThat(scanner.scan(Json.STRICT.readTree("{\"t\":\"" + encoded + "\"}"))).contains("SECRET_DETECTED");
+        // Twice encoded
+        String twice = java.util.Base64.getEncoder().encodeToString(
+                "REU4OTM3MDQwMDQ0MDUzMjAxMzAwMA==".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        assertThat(scanner.scan(Json.STRICT.readTree("{\"t\":\"" + twice + "\"}"))).contains("PII_DETECTED");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "RXJpa2EgTXVzdGVybWFubiwgSy0xMDAx",                                      // "Erika Mustermann, K-1001"
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",      // sha256 hex
+            "/support/rueckerstattung/anleitung",
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="})
+    void scannerIgnoresHarmlessBase64AndLookAlikes(String text) {
+        assertThat(new SensitiveDataScanner().scan(Json.STRICT.readTree("{\"t\":\"" + text + "\"}"))).isEmpty();
+    }
+
+    @Test
+    void ibanSpansCoverSpacesAndStopBeforeFollowingWords() {
+        String text = "Konto DE89 3704 0044 0532 0130 00 BITTE PRUEFEN";
+        assertThat(iban.find(text)).singleElement()
+                .satisfies(s -> assertThat(text.substring(s.start(), s.end())).isEqualTo("DE89 3704 0044 0532 0130 00"));
+    }
+
+    @Test
+    void ibanSpansKeepIndexesOfTheOriginalText() {
+        // "ß" upper-cases to "SS"; indexes must still point into the original string.
+        String text = "Straße 1, de89370400440532013000";
+        assertThat(iban.find(text)).singleElement()
+                .satisfies(s -> assertThat(text.substring(s.start(), s.end())).isEqualTo("de89370400440532013000"));
+    }
 }

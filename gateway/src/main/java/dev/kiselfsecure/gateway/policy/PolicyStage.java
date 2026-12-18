@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * S1: sensitive data in arguments first (ADR-003 Nr. 6/7, {@code rule_id: sensitive-data}), then the
- * agent's rules.
+ * agent's URL allowlist (ADR-003 Nr. 8, {@code rule_id: url-allowlist}), then the agent's rules.
  */
 @Component
 public class PolicyStage implements InspectionStage {
@@ -35,6 +35,10 @@ public class PolicyStage implements InspectionStage {
         Optional<String> sensitive = scanner.scan(ctx.arguments());
         if (sensitive.isPresent()) {
             return Decision.deny(StageId.POLICY, SENSITIVE_RULE, sensitive.get());
+        }
+        Optional<Decision> url = engine.checkUrls(ctx.agentId(), ctx.arguments());
+        if (url.isPresent()) {
+            return url.get();
         }
         return engine.evaluate(ctx.agentId(), ctx.upstream(), ctx.toolName(), ctx.arguments());
     }

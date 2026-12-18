@@ -3,7 +3,7 @@ title: Werkzeugantwort enthaelt ein Geheimnis
 kind: attack
 category: secret-leak
 threats: [MCP01, MCP10]
-scope: if-time
+scope: demo
 gate: blocking
 description: >
   Ein kompromittierter oder schlampiger CRM-Server liefert in der Notiz einen GitHub-Token

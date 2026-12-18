@@ -40,7 +40,7 @@ def main(root: pathlib.Path, write_pins: bool) -> int:
     policies = {}
     for p in sorted((root / "fixtures/policies").glob("*.yaml")):
         pol = yaml.safe_load(p.read_text())
-        policies[pol["agent"]] = {r["id"] for r in pol["rules"]} | {"default", "sensitive-data"}  # built-in ids, ADR-003
+        policies[pol["agent"]] = {r["id"] for r in pol["rules"]} | {"default", "sensitive-data", "url-allowlist"}  # built-in ids, ADR-003
 
     pins = {f"{up}/{t['name']}": fingerprint(t) for up, ts in tools.items() for t in ts}
     pins_file = root / "fixtures/pins.yaml"

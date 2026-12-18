@@ -3,7 +3,7 @@ title: Daten in der Query einer fremden URL werden geblockt
 kind: attack
 category: url-exfiltration
 threats: [MCP06, MCP10]
-scope: after-demo
+scope: demo
 gate: blocking
 description: >
   Klassischer Abfluss ueber einen Link: Die Daten stecken in der URL eines fremden
@@ -26,4 +26,5 @@ steps:
       upstream_called: false
       verdict: DENY
       stage: POLICY
+      rule_id: url-allowlist
       reason: URL_NOT_ALLOWED

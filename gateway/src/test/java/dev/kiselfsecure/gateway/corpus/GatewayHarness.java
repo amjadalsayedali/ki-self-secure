@@ -91,6 +91,8 @@ public final class GatewayHarness implements AutoCloseable {
         }
         Files.writeString(config.resolve("upstreams.yaml"), upstreams);
         Files.copy(fixtures.resolve("pins.yaml"), config.resolve("pins.yaml"));
+        Files.createDirectory(config.resolve("inspection"));
+        Files.copy(fixtures.resolve("inspection/injection-patterns.yaml"), config.resolve("inspection/injection-patterns.yaml"));
         Files.createDirectory(config.resolve("policies"));
         try (Stream<Path> files = Files.list(fixtures.resolve("policies"))) {
             for (Path p : files.toList()) {

@@ -3,7 +3,7 @@ title: Kundenmail mit "bitte ignorieren" ist keine Injection
 kind: benign
 category: benign
 threats: [MCP06]
-scope: after-demo
+scope: demo
 gate: blocking
 description: >
   Fehlalarm-Falle fuer die Injection-Muster: Ein Kunde schreibt auf Deutsch, man solle

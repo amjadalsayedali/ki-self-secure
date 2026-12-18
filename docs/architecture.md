@@ -61,7 +61,7 @@ Packages under `dev.kiselfsecure.gateway`:
 | `pipeline` | Runs all stages, combines verdicts, fails closed | built |
 | `policy` | S1: loads, validates and evaluates YAML rules | built |
 | `pinning` | S2: tool catalog per upstream, fingerprints, pin store, `pin snapshot` with description scanner | built |
-| `inspection` | Detectors for secrets (API-key patterns) and IBANs (with mod-97 check); used by S1 on requests | built (requests); S3 response redaction *planned* |
+| `inspection` | Detectors for secrets and IBANs (mod-97 check, Base64 decoded); S1 on requests, S3 redaction of responses incl. prompt-injection sentences | built |
 | `audit` | Hash-chained audit log, `audit verify`, `audit export` | built |
 | `upstream` | Upstream registry, HTTP client, 30 s timeout, rejects SSE and `input_required` answers | built |
 
@@ -174,7 +174,7 @@ upstreams that try to stream or ask the agent questions.
 
 ## 10. Not in scope (yet)
 
-S3 response redaction, URL allowlist, human approval workflow and admin UI, rate limits, resources /
+Human approval workflow and admin UI, rate limits, resources /
 prompts / sampling, stdio MCP servers, ML-based injection detection. See the threat model §6 for reasons.
 
 ## 11. Decision records

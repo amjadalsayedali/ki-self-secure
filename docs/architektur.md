@@ -24,7 +24,7 @@ Maßstab: Was fachlich trägt **und** bis 30.12. stabil läuft. Nur das wird im 
 
 | Wenn Zeit bleibt (28.12., sonst Januar) | Bewusst nach der Demo |
 |---|---|
-| S3: Secrets + IBAN in **Antworten** schwärzen | Freigabe/Admin-UI (S4), PII-Erkennung, Injection-Markierung, `demo-files`, SSE, SBOM, ArchUnit, Grafana/OTel, Helm/Terraform, Rate-Limit |
+| S3: Secrets, IBAN und Injection-Sätze in **Antworten** schwärzen; URL-Allowlist und Base64-Dekodierung in S1 (**gebaut, T-10**) | Freigabe/Admin-UI (S4), PII-Erkennung, `demo-files`, SSE, SBOM, ArchUnit, Grafana/OTel, Helm/Terraform, Rate-Limit |
 
 ## 2. Überblick
 
@@ -52,7 +52,7 @@ Grundsätze: **Default-Deny**, **Fail-Closed**, **kein Vertrauen ins Modell**, *
 | `pipeline` | Stufen ausführen, Verdicts kombinieren, Fail-Closed | `InspectionPipeline`, `InspectionStage`, `Decision`, `CallContext` | ✔ |
 | `policy` | YAML-Regeln laden, validieren, auswerten (S1) | `PolicyLoader`, `PolicyEngine`, `Rule` | ✔ |
 | `pinning` | Tool-Listen-Cache je Upstream, Fingerabdrücke, Vergleich (S2) | `ToolCatalog`, `ToolFingerprinter`, `PinStore` | ✔ |
-| `inspection` | Detektoren für Antworten (S3) | `Detector`, `SecretDetector`, `IbanDetector`, `Redactor` | wenn Zeit |
+| `inspection` | Detektoren (S1 auf Anfragen) und Schwärzen von Antworten (S3) | `Detector`, `SecretDetector`, `IbanDetector`, `InjectionMarker`, `ResponseRedactor`, `ResponseInspectionStage` | ✔ (T-10) |
 | `audit` | Hash-Kette schreiben, `verify`, `export` | `AuditLog`, `AuditEntry`, `AuditVerifier` | ✔ |
 | `upstream` | Registry, HTTP-Client, Timeouts, Upstream-Zugang | `UpstreamRegistry`, `UpstreamClient` | ✔ |
 
@@ -79,7 +79,7 @@ Demo-Server werden **selbst** mit Spring MVC gebaut (ein Endpunkt, wenige Werkze
 4. **audit `DECISION`** synchron schreiben. Fehler ⇒ `DENY AUDIT_UNAVAILABLE`, **kein** Upstream-Aufruf.
 5. Bei `DENY` oder `REQUIRE_APPROVAL` (bis Januar wie DENY): Tool-Ergebnis `isError: true`, Text `"Blocked by KI Self-Secure (rule: mail-internal-only)"`.
 6. **upstream:** Aufruf mit Upstream-Zugang, nie mit Agent-Token. Timeout 30 s. Antwort mit `Content-Type: text/event-stream` oder `resultType: "input_required"` ⇒ verworfen, `isError` (Fail-Closed, W9).
-7. **(S3)** Antwort schwärzen (nur Antworten, nie Anfragen).
+7. **S3** Antwort schwärzen (nur Antworten, nie Anfragen): Geheimnisse ⇒ `[REDACTED:SECRET]`, IBANs ⇒ `[REDACTED:IBAN]` in jedem String des Ergebnisses (auch `structuredContent`); eine Base64-Folge, die so etwas verbirgt, wird ganz ersetzt. Steckt es in einem Objekt-Schlüssel, wird die Antwort verworfen (`DENY`). Sätze mit Injection-Mustern ⇒ `[REDACTED:PROMPT_INJECTION]` (ADR-003 „Markierung von Injection“). Jede Schwärzung steht in `_meta["dev.kiselfsecure/redactions"]`.
 8. **audit `RESULT`** (Erfolg/Fehler des Upstreams, ob geschwärzt). Schlägt das fehl, wird geloggt, aber nicht mehr verhindert (ehrliche Grenze, Bedrohungsmodell §5.4).
 
 ### 4.2 `tools/list` und `ToolCatalog`
@@ -175,17 +175,17 @@ Ungültige Konfiguration ⇒ Dienst startet nicht. SHA-256 der geladenen Konfigu
 | `APPROVAL_UNAVAILABLE` | S1 | Regel `approve`; Freigabe gibt es bis Januar nicht | ✔ |
 | `PIN_MISSING` / `PIN_MISMATCH` | S2 | Werkzeug nicht gepinnt / geändert | ✔ |
 | `TOOL_DESCRIPTION_SUSPICIOUS` | S2 (`pin snapshot`) | Beschreibung enthält Injection-Muster oder unsichtbare Unicode-Zeichen; Snapshot verweigert den Pin | ✔ (Warnung beim Pinnen) |
-| `SECRET_DETECTED` | S1 (Anfrage), S3 (Antwort) | Geheimnis-Muster gefunden; Anfrage ⇒ DENY, Antwort ⇒ REDACT | Anfrage ✔, Antwort: wenn Zeit |
+| `SECRET_DETECTED` | S1 (Anfrage), S3 (Antwort) | Geheimnis-Muster gefunden (auch Base64-kodiert); Anfrage ⇒ DENY, Antwort ⇒ REDACT | ✔ |
 | `PII_DETECTED` | S1 | IBAN (mit Mod-97-Prüfung) in Anfrage ⇒ DENY | ✔ |
-| `PII_REDACTED` | S3 | IBAN in Antwort geschwärzt | wenn Zeit |
-| `URL_NOT_ALLOWED` | S1 | URL in Argument außerhalb der Allowlist | nach der Demo |
-| `INJECTION_PATTERN` | S3 | Satz mit Injection-Muster in Antwort durch `[REDACTED:PROMPT_INJECTION]` ersetzt; Regeln in ADR-003 „Markierung von Injection“ | PR #6 |
+| `PII_REDACTED` | S3 | IBAN in Antwort geschwärzt | ✔ |
+| `URL_NOT_ALLOWED` | S1 | URL in Argument außerhalb der Allowlist (ADR-003 Nr. 8, `rule_id: url-allowlist`) | ✔ (T-10) |
+| `INJECTION_PATTERN` | S3 | Satz mit Injection-Muster in Antwort durch `[REDACTED:PROMPT_INJECTION]` ersetzt; Regeln in ADR-003 „Markierung von Injection“ | ✔ (T-10) |
 | `METHOD_NOT_ALLOWED` | protocol | Methode nicht unterstützt (`-32601`) | ✔ |
 | `UPSTREAM_STREAM_REJECTED` | upstream | SSE oder `input_required` vom Upstream | ✔ |
 | `AUDIT_UNAVAILABLE` | audit | `DECISION` nicht schreibbar ⇒ DENY | ✔ |
 | `STAGE_ERROR` | pipeline | Exception in einer Stufe | ✔ |
 
-Geheimnisse in **Anfragen** werden geblockt, nicht geschwärzt (Anfragen werden nie verändert). Das betrifft ATK-002 (`DENY PII_DETECTED`), ATK-003 (`DENY SECRET_DETECTED`) und ATK-007 (Base64-IBAN, bleibt informative). Bei Demo-Fall 1 greift `mail-external-needs-approval` ⇒ `APPROVAL_UNAVAILABLE`, bei Fall 3 `RULE_DENY`, bei Fall 4 `NO_MATCHING_RULE`; ADR-003 ist die maßgebliche Quelle.
+Geheimnisse in **Anfragen** werden geblockt, nicht geschwärzt (Anfragen werden nie verändert). Das betrifft ATK-002 (`DENY PII_DETECTED`), ATK-003 (`DENY SECRET_DETECTED`) und ATK-007 (Base64-IBAN, `DENY PII_DETECTED`, seit T-10 blocking). Bei Demo-Fall 1 greift `mail-external-needs-approval` ⇒ `APPROVAL_UNAVAILABLE`, bei Fall 3 `RULE_DENY`, bei Fall 4 `NO_MATCHING_RULE`; ADR-003 ist die maßgebliche Quelle.
 
 ### 5.7 Rate-Limit (nach der Demo, Werte festgelegt)
 
