@@ -68,7 +68,7 @@ Firewall core, built and tested in CI:
 - [x] **S2 tool pinning:** SHA-256 over the canonical (RFC 8785) tool object, poisoned descriptions refused at pin time
 - [x] **S3 response inspection:** secrets and IBANs redacted, sentences with prompt-injection patterns or invisible Unicode replaced by `[REDACTED:PROMPT_INJECTION]`
 - [x] **Audit log:** hash chain in PostgreSQL, written *before* the upstream call, with `verify` and `export`
-- [x] **Attack suite:** 38 demo-scope cases (30 attacks, 8 benign) replayed against the real gateway in every CI run
+- [x] **Attack suite:** 39 demo-scope cases (31 attacks, 8 benign) replayed against the real gateway in every CI run
 - [x] Docker Compose stack, CI with tests, corpus check, Compose smoke test and Trivy image scan
 
 Not built yet: human approval workflow, rate limits,
