@@ -78,6 +78,20 @@ class DetectorTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
+            "IBANREU4OTM3MDQwMDQ0MDUzMjAxMzAwMA==",     // 4 letters: aligned again
+            "xREU4OTM3MDQwMDQ0MDUzMjAxMzAwMA==",
+            "xyREU4OTM3MDQwMDQ0MDUzMjAxMzAwMA",
+            "IBNREU4OTM3MDQwMDQ0MDUzMjAxMzAwMA",
+            "REU4OTM3MDQwMDQ0MDUzMjAxMzAwMAxyz",
+            "abREU4OTM3MDQwMDQ0MDUzMjAxMzAwMAz"})
+    void scannerFindsBase64WithGluedOnLetters(String text) {
+        // Review of PR #6: letters before or after the run shift the 4-character groups.
+        assertThat(new SensitiveDataScanner().scan(Json.STRICT.readTree("{\"t\":\"Ref " + text + "\"}")))
+                .as(text).contains("PII_DETECTED");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
             "RXJpa2EgTXVzdGVybWFubiwgSy0xMDAx",                                      // "Erika Mustermann, K-1001"
             "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",      // sha256 hex
             "/support/rueckerstattung/anleitung",
