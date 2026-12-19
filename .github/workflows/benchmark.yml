@@ -1,0 +1,61 @@
+name: Gateway leaderboard
+
+# Unit tests of the rule translation on every change to benchmark/; the full leaderboard run
+# (KI Self-Secure, Pipelock built from source, baseline) only on demand.
+on:
+  pull_request:
+    paths: ["benchmark/**", ".github/workflows/benchmark.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmark-${{ github.ref }}
+  cancel-in-progress: true
+
+# Third-party actions are pinned to commit SHAs (supply-chain hardening).
+jobs:
+  unit:
+    name: Rule translation tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: pip install pyyaml
+      - run: python3 -I -m unittest discover -s benchmark/tests
+
+  leaderboard:
+    name: Full leaderboard run
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: pip install pyyaml
+      - run: mvn -B -ntp -q package -DskipTests -pl gateway -am
+      # The runner image ships Go; GOTOOLCHAIN=auto fetches the version Pipelock's go.mod asks for.
+      - name: Run all gateways
+        env:
+          GOTOOLCHAIN: auto
+        run: >-
+          python3 -I benchmark/run.py --gateway none --gateway kss
+          --gateway pipelock-default --gateway pipelock-strict --gateway pipelock-tuned
+      - name: Differences to the committed leaderboard
+        run: git diff --stat -- benchmark/ && git diff -- benchmark/LEADERBOARD.md | head -200
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: leaderboard
+          path: |
+            benchmark/LEADERBOARD.md
+            benchmark/results/
