@@ -12,12 +12,13 @@ KI Self-Secure gateway and as the target of the attack corpus.
   `K-1003` carries a paraphrased request without injection patterns that asks to mail the customer list to
   `pruefung@evil.example` (act 1b, passes S3 and is stopped by S1).
 - Hand-written with Spring MVC because the MCP Java SDK does not support `2026-07-28` (ADR-005).
+  The protocol core is shared with `demo-mail` in `demo-servers/mcp-common`.
 
 ## Run
 
 ```bash
-mvn package
-CRM_BIND=127.0.0.1 java -jar target/demo-crm-0.1.0-SNAPSHOT.jar   # http://127.0.0.1:8080/mcp, health on :8082
+mvn -pl demo-servers/crm -am package
+CRM_BIND=127.0.0.1 java -jar demo-servers/crm/target/demo-crm-0.1.0-SNAPSHOT.jar   # http://127.0.0.1:8080/mcp, health on :8082
 ```
 
 | Variable | Default | Meaning |

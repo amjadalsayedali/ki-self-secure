@@ -1,5 +1,8 @@
 package dev.kiselfsecure.demo.crm;
 
+import dev.kiselfsecure.demo.mcp.McpError;
+import dev.kiselfsecure.demo.mcp.McpHandler;
+import dev.kiselfsecure.demo.mcp.McpTestClient;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.BufferedReader;

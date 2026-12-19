@@ -1,4 +1,4 @@
-package dev.kiselfsecure.demo.crm;
+package dev.kiselfsecure.demo.mcp;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -31,7 +31,7 @@ public class TrafficRecorder {
 
     private final Path file;
 
-    public TrafficRecorder(CrmProperties props) {
+    public TrafficRecorder(McpServerProperties props) {
         this.file = props.captureFile().isBlank() ? null : Path.of(props.captureFile());
     }
 

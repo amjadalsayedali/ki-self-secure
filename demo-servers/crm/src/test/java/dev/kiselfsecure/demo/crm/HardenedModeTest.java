@@ -1,6 +1,9 @@
 package dev.kiselfsecure.demo.crm;
 
-import static dev.kiselfsecure.demo.crm.McpTestClient.JSON;
+import dev.kiselfsecure.demo.mcp.McpError;
+import dev.kiselfsecure.demo.mcp.McpHandler;
+import dev.kiselfsecure.demo.mcp.McpTestClient;
+import static dev.kiselfsecure.demo.mcp.McpTestClient.JSON;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Files;
@@ -19,8 +22,8 @@ import tools.jackson.databind.node.ObjectNode;
 /** Upstream token, pagination, rug pull, admin switch and the capture file. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "management.server.port=0",
-        "crm.required-token=test-only-upstream-crm",
-        "crm.page-size=3",
+        "mcp-server.required-token=test-only-upstream-crm",
+        "mcp-server.page-size=3",
         "crm.rug-pull=true",
         "crm.admin-enabled=true"})
 class HardenedModeTest {
@@ -37,7 +40,7 @@ class HardenedModeTest {
 
     @DynamicPropertySource
     static void captureFile(DynamicPropertyRegistry registry) {
-        registry.add("crm.capture-file", CAPTURE::toString);
+        registry.add("mcp-server.capture-file", CAPTURE::toString);
     }
 
     @LocalServerPort

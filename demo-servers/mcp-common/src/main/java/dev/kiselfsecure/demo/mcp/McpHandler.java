@@ -1,4 +1,4 @@
-package dev.kiselfsecure.demo.crm;
+package dev.kiselfsecure.demo.mcp;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -28,21 +28,18 @@ public class McpHandler {
     public static final int MAX_BODY_BYTES = 1024 * 1024;
     static final int LIST_TTL_MS = 30_000;
 
-    private static final String SERVER_NAME = "demo-crm";
-    private static final String SERVER_VERSION = "0.1.0";
-
     /** Rejects duplicate keys, see architektur.md §5.5 and ATK-026. */
-    static final ObjectMapper STRICT_JSON = JsonMapper.builder()
+    public static final ObjectMapper STRICT_JSON = JsonMapper.builder()
             .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
             .build();
 
     /** Outcome of one HTTP exchange. {@code body} is null for 202/405/413. */
     public record McpResponse(int status, JsonNode body) {}
 
-    private final CrmTools tools;
-    private final CrmProperties props;
+    private final ToolProvider tools;
+    private final McpServerProperties props;
 
-    public McpHandler(CrmTools tools, CrmProperties props) {
+    public McpHandler(ToolProvider tools, McpServerProperties props) {
         this.tools = tools;
         this.props = props;
     }
@@ -176,7 +173,9 @@ public class McpHandler {
         r.put("resultType", "complete");
         r.putArray("supportedVersions").add(PROTOCOL_VERSION);
         r.putObject("capabilities").putObject("tools");
-        r.put("instructions", "Demo CRM with fake customer data. Customer IDs look like K-1001.");
+        if (!props.instructions().isBlank()) {
+            r.put("instructions", props.instructions());
+        }
         r.put("ttlMs", LIST_TTL_MS);
         r.put("cacheScope", "public");
         return withServerInfo(r);
@@ -210,10 +209,10 @@ public class McpHandler {
         return withServerInfo(r);
     }
 
-    private static ObjectNode withServerInfo(ObjectNode result) {
+    private ObjectNode withServerInfo(ObjectNode result) {
         result.putObject("_meta").putObject(META_SERVER_INFO)
-                .put("name", SERVER_NAME)
-                .put("version", SERVER_VERSION);
+                .put("name", props.name())
+                .put("version", props.version());
         return result;
     }
 

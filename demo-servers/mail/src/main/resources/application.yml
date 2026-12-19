@@ -1,13 +1,31 @@
 spring:
+  application:
+    name: demo-mail
   threads:
     virtual:
       enabled: true
 server:
-  port: 8080
+  port: ${MAIL_PORT:8080}
+  # Inside the internal Docker network the server must listen on all interfaces. For a local
+  # run outside Docker set MAIL_BIND=127.0.0.1 (the MCP spec asks local servers to bind localhost).
+  address: ${MAIL_BIND:0.0.0.0}
 management:
   server:
-    port: 8082
+    port: ${MAIL_MANAGEMENT_PORT:8082}
   endpoints:
     web:
       exposure:
         include: health
+
+mcp-server:
+  name: demo-mail
+  version: 0.1.0
+  instructions: Demo support mailbox. send_email only records the mail in an in-memory outbox.
+  required-token: ${MAIL_REQUIRED_TOKEN:}
+  allowed-origins: ${MAIL_ALLOWED_ORIGINS:}
+  page-size: ${MAIL_PAGE_SIZE:0}
+  capture-file: ${MAIL_CAPTURE_FILE:}
+
+mail:
+  # Enables GET /admin/outbox and POST /admin/reset (demo only, never expose publicly).
+  admin-enabled: ${MAIL_ADMIN_ENABLED:false}
