@@ -1,0 +1,57 @@
+name: Bug report
+description: Something does not work as documented (not a vulnerability, see SECURITY.md).
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. **If a tool call gets through that should be blocked, or data leaks,
+        please report it privately instead:** Security tab → Report a vulnerability.
+        Remove tokens, passwords and real customer data from everything you paste below.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Commands, the request or tool call, and the relevant part of your config (policies, upstreams).
+      placeholder: |
+        1. ./deploy/quickstart.sh
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Gateway log or audit entries
+      description: The block reason, `audit export` lines or log output. Will be shown as code.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: e.g. 0.1.0 or 32954f6
+    validations:
+      required: true
+  - type: dropdown
+    id: setup
+    attributes:
+      label: How do you run it?
+      options:
+        - quickstart.sh
+        - Docker Compose (own configuration)
+        - Java jar
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: MCP client
+      description: Which agent or client talks to the gateway, with version.
+      placeholder: e.g. Claude Code 2.1.352, Cursor, naive-agent

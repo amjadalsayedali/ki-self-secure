@@ -1,0 +1,51 @@
+name: Quickstart
+
+# Runs ./deploy/quickstart.sh exactly as a new user would and checks that the attack demo still shows
+# the leak without the gateway and the block with it. Separate from ci.yml so the README promise
+# ("running in a few minutes") is tested on its own and its duration is visible.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - "deploy/**"
+      - "config/**"
+      - "Dockerfile"
+      - "**/pom.xml"
+      - "**/src/main/**"
+      - ".github/workflows/quickstart.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quickstart-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quickstart:
+    name: Quickstart and attack demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Run quickstart.sh
+        shell: bash   # bash -eo pipefail: a failing quickstart.sh fails the step despite tee
+        run: ./deploy/quickstart.sh 2>&1 | tee quickstart.log
+      - name: Without the gateway the injected mail is sent
+        run: |
+          grep -q 'Sent S-1 to pruefung@evil.example' quickstart.log
+      - name: With the gateway the same mail is blocked
+        run: |
+          grep -q 'Blocked by KI Self-Secure (rule: mail-external-needs-approval' quickstart.log
+      - name: Audit chain verifies
+        run: |
+          grep -Eq '^OK: [0-9]+ entries' quickstart.log
+      - name: Logs on failure
+        if: failure()
+        working-directory: deploy/compose
+        run: docker compose -f docker-compose.yml -f docker-compose.quickstart.yml logs
+      - name: Clean up
+        if: always()
+        run: ./deploy/quickstart.sh down
