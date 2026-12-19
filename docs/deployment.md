@@ -261,7 +261,7 @@ claude mcp add --transport http crm https://kss.amjadalsayedali.de/mcp/crm \
 | Tunnel-Token wechseln | Dashboard: Tunnel → **Refresh token**, neuen Wert in `/srv/kss/.env`, dann `kss-deploy <aktueller sha>` |
 | Zugang sofort sperren | Access-Anwendung `kss-mcp` oder Service-Token `kss-agent` im Dashboard widerrufen |
 | Agent-Token wechseln | neuen Hash in `/srv/kss/agents.yaml`, dann `kss-deploy <aktueller sha>` |
-| Demo-Schalter (Rug Pull, Outbox) | Nur für die Live-Demo: `CRM_ADMIN_ENABLED=true` / `MAIL_ADMIN_ENABLED=true` in `/srv/kss/.env` und im `environment` des Dienstes, dann `kss-deploy <aktueller sha>`. Die Endpunkte `/admin/*` haben **kein Token**; sie sind nur im internen Docker-Netz erreichbar (`docker compose -p kss exec demo-crm wget …`), nie über den Tunnel. Nach der Demo wieder ausschalten. |
+| Demo-Schalter (Rug Pull, Outbox) | Nur für die Live-Demo: `CRM_ADMIN_ENABLED=true` / `MAIL_ADMIN_ENABLED=true` nur in `/srv/kss/.env` setzen, dann `kss-deploy <aktueller sha>`. `docker-compose.prod.yml` reicht beide Variablen an die Container durch (Standard `false`); die Compose-Datei auf dem Server nicht von Hand ändern, `kss-deploy` überschreibt sie. Die Endpunkte `/admin/*` haben **kein Token**; sie sind nur im internen Docker-Netz erreichbar (`docker compose -p kss exec demo-crm wget …`), nie über den Tunnel. Nach der Demo wieder ausschalten. |
 
 Ab **29.12.** keine Arch-Systemupdates bis nach der Demo (ADR-006). `cloudflared` wird nur bewusst über eine neue Version und einen neuen Digest in `docker-compose.prod.yml` aktualisiert.
 
