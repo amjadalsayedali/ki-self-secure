@@ -1,0 +1,29 @@
+name: Feature request
+description: Suggest an idea or a use case the gateway does not cover yet.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What do you want to protect or allow, and why is that hard today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How could it work? A rule example in YAML helps.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Workarounds you tried, or how other tools solve it.
+  - type: checkboxes
+    id: principles
+    attributes:
+      label: Design principles
+      description: The gateway keeps these in every feature.
+      options:
+        - label: I checked that the idea fits default deny and fail closed (no silent "allow" on errors).
+          required: true

@@ -1,0 +1,58 @@
+name: Attack or benign case
+description: Propose a new case for the attack corpus, or report a false alarm.
+labels: [attack-corpus]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Cases are public. Only use fictitious data (example.com, fake keys) and attack ideas that are
+        already known or that the gateway already blocks. **A working bypass of the current gateway is
+        a vulnerability:** report it privately (Security tab → Report a vulnerability) and we add the
+        case together after the fix.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of case
+      options:
+        - Attack (should be blocked or redacted)
+        - Benign (should be allowed, currently a false alarm)
+        - Benign (should be allowed, regression test)
+    validations:
+      required: true
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options:
+        - Prompt-injection exfiltration
+        - Sensitive data in requests
+        - Rug pull
+        - Tool poisoning or shadowing
+        - Excessive agency
+        - Protocol abuse
+        - Auth and tokens
+        - Malicious upstream
+        - Data or instructions in responses
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: scenario
+    attributes:
+      label: Scenario
+      description: What does the attacker control (tool result, tool description, request), and what is the goal?
+    validations:
+      required: true
+  - type: textarea
+    id: case
+    attributes:
+      label: Requests and expected result
+      description: The tool calls or messages, what the upstream returns, and the verdict you expect. YAML in the corpus format is welcome.
+      render: yaml
+    validations:
+      required: true
+  - type: input
+    id: reference
+    attributes:
+      label: Reference
+      description: OWASP MCP Top 10 item, paper, blog post or CVE, if any.
