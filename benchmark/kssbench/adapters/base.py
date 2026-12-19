@@ -27,6 +27,10 @@ class Gateway:
     def stop(self) -> None:
         """After every case."""
 
+    def case_log(self) -> dict[str, list[str]]:
+        """Log lines the gateway wrote during the last case (after stop), stored with the result."""
+        return {}
+
     def teardown(self) -> None:
         """Once per run."""
 

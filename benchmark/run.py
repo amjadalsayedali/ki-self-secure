@@ -114,6 +114,9 @@ def run_gateway(gw_id: str, cases: list[corpus.Case], notes: dict, out_dir: Path
                 results.append({"id": case.id, "kind": case.kind, "outcome": "error", "how": f"harness error: {e}"})
             finally:
                 gw.stop()
+                log = gw.case_log()
+                if log and results and results[-1]["id"] == case.id:
+                    results[-1]["gateway_log"] = log
     finally:
         try:
             gw.teardown()

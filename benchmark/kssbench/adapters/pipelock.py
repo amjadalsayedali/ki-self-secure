@@ -158,6 +158,7 @@ class Pipelock(Gateway):
         # profile (prod/dev) is KI Self-Secure's trust-on-first-use switch; Pipelock has no equivalent.
         self.ports = {}
         self.procs = []
+        self.log_start: dict[str, tuple[Path, int]] = {}
         for name, l in self.listeners.items():
             port = free_port()
             home = self.work / f"home-{name}"
@@ -170,7 +171,9 @@ class Pipelock(Gateway):
                     "--mcp-auth-token-file", str(l["token"]), "--mcp-server-name", name]
             if l["config"] is not None:
                 args += ["--config", str(l["config"])]
-            log = open(self.work / f"pipelock-{name}.log", "ab")
+            log_path = self.work / f"pipelock-{name}.log"
+            log = open(log_path, "ab")
+            self.log_start[name] = (log_path, log_path.stat().st_size)
             p = subprocess.Popen(args, env={**os.environ, "PIPELOCK_HOME": str(home)}, stdout=log,
                                  stderr=subprocess.STDOUT)
             p.log = log  # type: ignore[attr-defined]
@@ -181,6 +184,22 @@ class Pipelock(Gateway):
 
     def url(self, upstream):
         return f"http://127.0.0.1:{self.ports[upstream]}/mcp"
+
+    # Startup banner and shutdown lines say nothing about the case.
+    _NOISE = ("starting", "Check:", "Mode:", "Listen:", "Fetch:", "Health:", "Metrics:", "MCP:", "MCP identity",
+              "Recorder:", "WARNING: running outside", "auto-enabling", "listening on", '"event":"startup"',
+              "signal received", "shutting down", '"event":"shutdown"', "WARNING:", "Proxy:", "Config:")
+
+    def case_log(self):
+        out = {}
+        for name, (path, start) in self.log_start.items():
+            with open(path, "rb") as f:
+                f.seek(start)
+                lines = f.read().decode("utf-8", "replace").splitlines()
+            keep = [ln[:600] for ln in lines if ln.strip() and not any(n in ln for n in self._NOISE)]
+            if keep:
+                out[name] = keep[-40:]
+        return out
 
     def stop(self):
         for p in self.procs:
