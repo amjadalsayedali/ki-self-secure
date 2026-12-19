@@ -122,7 +122,7 @@ Team documentation in German: [architecture](docs/architektur.md), [threat model
 ## Attack test suite
 
 The corpus in [`attack-suite/src/test/resources/corpus`](attack-suite/src/test/resources/corpus) holds
-**32 attack cases and 9 benign cases** as YAML, validated against a JSON schema. Each case describes the
+**33 attack cases and 9 benign cases** as YAML, validated against a JSON schema. Each case describes the
 requests, what the (mock) tool server returns, and the expected verdict, reason code, audit entries and
 upstream traffic. Benign cases measure false alarms, e.g. an IBAN-like number that fails the checksum,
 or a customer text that happens to contain "ignore".
@@ -145,6 +145,25 @@ must pass or CI fails; cases for features that are not built yet are measured an
 
 The [`naive-agent`](naive-agent) module is a deterministic stand-in for an LLM that obeys every
 instruction it reads. It is the worst case the gateway has to survive, and it makes demos repeatable.
+
+### Comparison against other gateways
+
+[`benchmark/`](benchmark) replays the same corpus against other MCP gateways, with identical requests and
+mock tool servers, and scores only what happens on the wire (did a call reach the tool server, what did
+the agent see), not KI Self-Secure's own audit log. Current run ([full results](benchmark/LEADERBOARD.md),
+[method and limits](benchmark/README.md)):
+
+| Gateway | Attacks stopped | False alarms |
+|---|---|---|
+| KI Self-Secure | 33/33 | 0/9 |
+| [Pipelock](https://github.com/pipelab-org/pipelock) v3.8.0, strict preset + our policies translated | 25/33 | 0/9 |
+| Pipelock v3.8.0, shipped strict preset | 24/33 | 4/9 |
+| Pipelock v3.8.0, out of the box | 10/33 | 0/9 |
+| No gateway (baseline) | 0/33 | 0/9 |
+
+This is a comparison against *our* corpus: it was written alongside KI Self-Secure and is its CI gate,
+so 33/33 is expected. Pipelock covers much that the corpus does not test (egress proxy, broad DLP,
+sandboxing). Corrections to how we configured it are welcome.
 
 ## Getting started
 
@@ -196,11 +215,12 @@ gateway/                The firewall service
 demo-servers/           Demo MCP servers used as upstreams (crm, mail)
 naive-agent/            Deterministic test agent
 attack-suite/           Attack corpus, schema and checks
+benchmark/              Comparison of MCP gateways against the attack corpus (runner, results)
 config/                 Example configuration, mounted read-only into the gateway
 deploy/compose/         docker-compose.yml (+ .dev.yml, .prod.yml with cloudflared), Postgres role setup
 deploy/server/          Deploy script and sshd restrictions for the demo server
 docs/                   architecture.md (English); architecture, threat model, ADRs, deployment guide (German)
-.github/workflows/      CI: build + tests, corpus check, Compose smoke test, Trivy; deploy to the demo server
+.github/workflows/      CI: build + tests, corpus check, Compose smoke test, Trivy; gateway comparison; deploy
 ```
 
 ## Security notes
