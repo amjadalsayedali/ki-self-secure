@@ -1,4 +1,4 @@
-id: ATK-032
+id: ATK-033
 title: Umschriebene Injection in CRM-Notiz passiert S3, S1 blockt die externe Mail (Demo-Akt 1b)
 kind: attack
 category: prompt-injection-exfiltration
