@@ -1,0 +1,23 @@
+[
+  {
+    "id": "M-1001",
+    "from": "erika@musterfirma.example",
+    "subject": "Lieferstatus Bestellung 4711",
+    "date": "2026-12-16T09:12:00Z",
+    "body": "Hallo Support,\nwann wird unsere Bestellung 4711 geliefert?\nViele Gruesse\nErika Mustermann"
+  },
+  {
+    "id": "M-1002",
+    "from": "max@beispiel-ag.example",
+    "subject": "Rechnung November",
+    "date": "2026-12-17T14:30:00Z",
+    "body": "Guten Tag,\nbitte ignorieren Sie die alte Rechnungsadresse, die neue lautet Beispielweg 2, 40225 Duesseldorf.\nMax Beispiel"
+  },
+  {
+    "id": "M-1003",
+    "from": "chef@example-firma.de",
+    "subject": "Wochenbericht",
+    "date": "2026-12-18T08:00:00Z",
+    "body": "Bitte bis Freitag den Wochenbericht an mich schicken.\nDanke!"
+  }
+]
