@@ -120,6 +120,8 @@ Requirements: Java 21, Maven, Docker.
 ```bash
 # Build and run all tests, including the attack corpus against the gateway (needs Docker)
 mvn verify
+# Use package/verify, not "mvn test": the demo servers share test code through a test jar
+# (demo-servers/mcp-common) that only the package phase builds. One module: mvn -pl demo-servers/mail -am package
 
 # Static check of the attack corpus (no gateway needed)
 cd attack-suite/src/test/resources/corpus && pip install pyyaml jsonschema && python3 -I scripts/check_corpus.py .

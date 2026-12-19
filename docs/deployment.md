@@ -261,11 +261,12 @@ claude mcp add --transport http crm https://kss.amjadalsayedali.de/mcp/crm \
 | Tunnel-Token wechseln | Dashboard: Tunnel → **Refresh token**, neuen Wert in `/srv/kss/.env`, dann `kss-deploy <aktueller sha>` |
 | Zugang sofort sperren | Access-Anwendung `kss-mcp` oder Service-Token `kss-agent` im Dashboard widerrufen |
 | Agent-Token wechseln | neuen Hash in `/srv/kss/agents.yaml`, dann `kss-deploy <aktueller sha>` |
+| Demo-Schalter (Rug Pull, Outbox) | Nur für die Live-Demo: `CRM_ADMIN_ENABLED=true` / `MAIL_ADMIN_ENABLED=true` nur in `/srv/kss/.env` setzen, dann `kss-deploy <aktueller sha>`. `docker-compose.prod.yml` reicht beide Variablen an die Container durch (Standard `false`); die Compose-Datei auf dem Server nicht von Hand ändern, `kss-deploy` überschreibt sie. Die Endpunkte `/admin/*` haben **kein Token**; sie sind nur im internen Docker-Netz erreichbar (`docker compose -p kss exec demo-crm wget …`), nie über den Tunnel. Nach der Demo wieder ausschalten. |
 
 Ab **29.12.** keine Arch-Systemupdates bis nach der Demo (ADR-006). `cloudflared` wird nur bewusst über eine neue Version und einen neuen Digest in `docker-compose.prod.yml` aktualisiert.
 
 ## 7. Offene Punkte
 
-- **naive-agent kann noch keine zusätzlichen Header senden.** Gegen die Live-Demo mit Access braucht er `CF-Access-Client-Id`/`-Secret` (z. B. Option `--header` oder Umgebungsvariablen). Kleine Entwickler-Aufgabe vor T-11. Alternativ läuft er auf dem Server im internen Netz.
-- **Pins** für `crm` und `mail` müssen vor der Demo erzeugt und committet werden (siehe 3.9).
+- ~~naive-agent kann keine zusätzlichen Header senden~~ erledigt (PR #10): `CF_ACCESS_CLIENT_ID`/`CF_ACCESS_CLIENT_SECRET` setzen, siehe `naive-agent/README.md`.
+- ~~Pins für `crm` und `mail`~~ erledigt (PR #10, #13), stehen in `config/pins.yaml`.
 - Cloudflare sieht den Verkehr im Klartext (TLS endet am Edge). Für Fake-Daten akzeptabel, offen benennen (ADR-006).
