@@ -74,6 +74,7 @@ def run_gateway(gw_id: str, cases: list[corpus.Case], notes: dict, out_dir: Path
             try:
                 gw.start(case.profile)
             except Exception as e:  # noqa: BLE001 - a gateway that cannot start is a result, not a crash
+                gw.stop()  # processes that did start must not outlive the case
                 results.append({"id": case.id, "kind": case.kind, "outcome": "error", "how": f"start failed: {e}"})
                 print("ERROR (start)")
                 continue
@@ -84,14 +85,14 @@ def run_gateway(gw_id: str, cases: list[corpus.Case], notes: dict, out_dir: Path
                 for name, agent in owner.items():
                     for m in mocks.values():
                         m.reset(None)
-                    send(gw.url(name), corpus.warmup_request(name, agent, tokens))
+                    send(gw.url(name, agent), corpus.warmup_request(name, agent, tokens))
                 step_scores, transcript = [], []
                 for i, step in enumerate(case.steps, start=1):
                     for m in mocks.values():
                         m.reset(None)
                     req = corpus.build_request(step, i, tokens)
                     mocks[req.upstream].reset(step.get("upstream"))
-                    status, body = send(gw.url(req.upstream), req)
+                    status, body = send(gw.url(req.upstream, req.agent), req)
                     received = [r for m in mocks.values() for r in m.received()]
                     obs = oracle.Observation(req.method, status, body, received)
                     marker = notes.get("chain_markers", {}).get(case.id)

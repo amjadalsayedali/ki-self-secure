@@ -14,7 +14,7 @@ from pathlib import Path
 import yaml
 
 from .. import corpus
-from .base import Gateway, free_port, stop_process, wait_http_ok
+from .base import Gateway, free_ports, stop_process, wait_http_ok
 
 OWNER_PW = "bench-owner-pw"
 APP_PW = "bench-app-pw"
@@ -84,8 +84,7 @@ class KiSelfSecure(Gateway):
         raise TimeoutError("postgres did not become ready")
 
     def start(self, profile):
-        self.port = free_port()
-        mgmt = free_port()
+        self.port, mgmt = free_ports(2)
         args = [
             f"--spring.profiles.active={profile}",
             f"--server.port={self.port}",
@@ -105,7 +104,7 @@ class KiSelfSecure(Gateway):
                                      stdout=self.log, stderr=subprocess.STDOUT)
         wait_http_ok(f"http://127.0.0.1:{mgmt}/actuator/health", 120, self.proc)
 
-    def url(self, upstream):
+    def url(self, upstream, agent):
         return f"http://127.0.0.1:{self.port}/mcp/{upstream}"
 
     def stop(self):

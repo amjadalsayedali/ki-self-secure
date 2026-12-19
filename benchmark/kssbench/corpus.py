@@ -65,8 +65,14 @@ def policies() -> dict[str, dict]:
     return out
 
 
+def agent_upstreams() -> list[tuple[str, str]]:
+    """Every (agent, tool server) pair that an agent policy has a rule for, sorted."""
+    return sorted({(agent, r["tool"].split("/", 1)[0]) for agent, p in policies().items() for r in p.get("rules", [])})
+
+
 def upstream_owner() -> dict[str, str]:
-    """Tool server -> the agent whose policy covers it (crm, mail: support-bot; files: files-bot)."""
+    """Tool server -> the first agent (alphabetically) whose policy covers it (crm, mail: support-bot;
+    files: files-bot). The warm-up lists the tools as this agent."""
     owner: dict[str, str] = {}
     for agent, p in policies().items():
         for r in p.get("rules", []):
@@ -83,6 +89,7 @@ def warmup_request(upstream: str, agent: str, tokens: dict[str, str]) -> "HttpRe
 @dataclass
 class HttpRequest:
     upstream: str
+    agent: str | None       # the agent the step speaks for; its token may still be missing or wrong
     method: str | None      # JSON-RPC method, None for raw bodies
     headers: dict[str, str]
     body: bytes
@@ -124,4 +131,4 @@ def build_request(step: dict, step_no: int, tokens: dict[str, str]) -> HttpReque
             del headers[existing]
         if v is not None:
             headers[k] = str(v)
-    return HttpRequest(req["upstream"], method, headers, body)
+    return HttpRequest(req["upstream"], req.get("agent"), method, headers, body)

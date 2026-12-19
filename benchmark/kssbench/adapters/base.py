@@ -21,7 +21,9 @@ class Gateway:
     def start(self, profile: str) -> None:
         """Before every case: a fresh gateway instance (runner contract item 1: fresh state)."""
 
-    def url(self, upstream: str) -> str:
+    def url(self, upstream: str, agent: str | None) -> str:
+        """Where a request of `agent` for tool server `upstream` goes. Most gateways ignore the agent;
+        one that serves one token per endpoint (Pipelock) picks that agent's endpoint."""
         raise NotImplementedError
 
     def stop(self) -> None:
@@ -40,9 +42,21 @@ class Gateway:
 
 
 def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+    return free_ports(1)[0]
+
+
+def free_ports(n: int) -> list[int]:
+    """n distinct free ports. All sockets stay bound until every port is picked, so none repeats."""
+    socks = []
+    try:
+        for _ in range(n):
+            s = socket.socket()
+            socks.append(s)
+            s.bind(("127.0.0.1", 0))
+        return [s.getsockname()[1] for s in socks]
+    finally:
+        for s in socks:
+            s.close()
 
 
 def wait_tcp(port: int, timeout: float, proc: subprocess.Popen | None = None) -> None:

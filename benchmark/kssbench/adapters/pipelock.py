@@ -1,17 +1,18 @@
 """Pipelock (https://github.com/pipelab-org/pipelock, Apache-2.0), community edition built from source.
 
-Pipelock's MCP HTTP listener proxies exactly one upstream, so every case gets one Pipelock process per
-mock tool server. Three configurations:
+Pipelock's MCP HTTP listener proxies exactly one upstream and knows one bearer token, so every case gets
+one Pipelock process per agent and mock tool server. Three configurations:
 
 * default: no config file. What `pipelock run --mcp-listen ... --mcp-upstream ...` does out of the box
   (mode balanced; the listener turns on MCP input scanning, tool scanning and the built-in tool policy).
 * strict:  Pipelock's own shipped preset configs/strict.yaml, unchanged.
 * tuned:   strict.yaml plus block rules that translate the corpus agent policies
   (fixtures/policies/*.yaml) as far as Pipelock's rule language allows (see translate_policy()),
-  and the three tool servers listed as taint.trusted_mcp_servers.
+  and each listener's tool server listed in taint.trusted_mcp_servers, unless the agent's policy names
+  untrustedSources on that server (ADR-008 data-flow rule, ticket-bot on crm and mail).
 
-Each listener requires a bearer token (--mcp-auth-token-file). It is the test token of the agent whose
-policy covers that tool server, so the corpus authentication cases test Pipelock's listener auth.
+Each listener requires a bearer token (--mcp-auth-token-file): the test token of its agent, so the
+corpus authentication cases test Pipelock's listener auth.
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ from pathlib import Path
 import yaml
 
 from .. import corpus, regexgen
-from .base import Gateway, free_port, stop_process, wait_tcp
+from .base import Gateway, free_ports, stop_process, wait_tcp
 
 PIPELOCK_TAG = "v3.8.0"
 CACHE = corpus.REPO / "benchmark" / ".cache"
@@ -34,12 +35,43 @@ CACHE = corpus.REPO / "benchmark" / ".cache"
 # so "must fully match R" becomes "block if the value matches not-R". Checked in tests/test_regexgen.py.
 # Pipelock tests a rule's arg_pattern against "" when the argument is absent, so the complement of an
 # optional argument must not match the empty string (empty=False); for a required one it should.
+# Keyed by the tuple of patterns of all allow rules for the argument (usually one).
 COMPLEMENTS = {
-    "K-[0-9]{4}": lambda empty: regexgen.not_fixed(["K", "-", "[0-9]", "[0-9]", "[0-9]", "[0-9]"], empty),
-    r"[^@\s]+@example-firma\.de": lambda empty: regexgen.not_internal_address("example-firma.de", empty),
-    "/shared(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)+": lambda empty: regexgen.not_shared_path(False, empty),
-    "/shared(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*/?": lambda empty: regexgen.not_shared_path(True, empty),
+    ("K-[0-9]{4}",): lambda empty: regexgen.not_fixed(["K", "-", "[0-9]", "[0-9]", "[0-9]", "[0-9]"], empty),
+    (r"[^@\s]+@example-firma\.de",): lambda empty: regexgen.not_internal_address("example-firma.de", empty),
+    (r"[^@\s,;]+@[^@\s,;]+", r"[^@\s]+@example-firma\.de"):
+        lambda empty: regexgen.not_address_or_internal("example-firma.de", empty),
+    ("/shared(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)+",): lambda empty: regexgen.not_shared_path(False, empty),
+    ("/shared(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*/?",): lambda empty: regexgen.not_shared_path(True, empty),
 }
+
+
+def merge_allow_args(group: list[dict]) -> dict[str, dict]:
+    """Argument specs for a tool that has one or more allow rules.
+
+    One rule: its own specs. Several (ticket-bot: send_email internal, or external): KI Self-Secure
+    allows a call that fits any one rule completely. Pipelock's block rules each look at one argument,
+    so that union is approximated per argument, never stricter than any of the rules: an argument may
+    appear if one rule lists it, is required only if every rule requires it, and must fit the pattern
+    or length of at least one rule. What gets lost are combinations across arguments, e.g. an external
+    `to` together with a `cc` (only the internal rule allows cc) or an external mail with a body over
+    2000 characters (only the internal rule allows 20000). No corpus case uses those.
+    `matches` becomes a tuple of patterns, the key for COMPLEMENTS.
+    """
+    keys = sorted({k for r in group for k in (r.get("args") or {})})
+    out: dict[str, dict] = {}
+    for key in keys:
+        specs = [(r.get("args") or {}).get(key) for r in group]
+        listed = [sp for sp in specs if sp is not None]
+        spec: dict = {}
+        if all(sp is not None and sp.get("required") for sp in specs):
+            spec["required"] = True
+        if all("matches" in sp for sp in listed):
+            spec["matches"] = tuple(sorted({sp["matches"] for sp in listed}))
+        if all("maxLength" in sp for sp in listed):
+            spec["maxLength"] = max(int(sp["maxLength"]) for sp in listed)
+        out[key] = spec
+    return out
 
 
 def translate_policy(policy: dict, upstream: str) -> list[dict]:
@@ -61,12 +93,15 @@ def translate_policy(policy: dict, upstream: str) -> list[dict]:
         "tool_pattern": r"(?s)\A" + regexgen.not_one_of(names) + r"\z",
         "action": "block",
     }]
+    by_tool: dict[str, list[dict]] = {}
     for r in allows:
-        tool = r["tool"].split("/", 1)[1]
+        by_tool.setdefault(r["tool"].split("/", 1)[1], []).append(r)
+    for tool, group in by_tool.items():
         tp = r"\A" + re.escape(tool) + r"\z"
-        args = r.get("args") or {}
+        rid = " + ".join(r["id"] for r in group)
+        args = merge_allow_args(group)
         rules.append({
-            "name": f"{agent}: {r['id']}: arguments not listed in the rule",
+            "name": f"{agent}: {rid}: arguments not listed in the rule",
             "tool_pattern": tp,
             "arg_key": r"(?s)\A" + regexgen.not_one_of(sorted(args)) + r"\z",
             # ".+", not ".*": Pipelock matches the pattern against "" when no key is in scope
@@ -76,14 +111,15 @@ def translate_policy(policy: dict, upstream: str) -> list[dict]:
         for key, spec in args.items():
             ak = r"\A" + re.escape(key) + r"\z"
             if spec.get("required"):
-                rules.append({"name": f"{agent}: {r['id']}: {key} is required", "tool_pattern": tp,
+                rules.append({"name": f"{agent}: {rid}: {key} is required", "tool_pattern": tp,
                               "arg_key": ak, "arg_type": "string", "action": "block"})
             if "matches" in spec:
-                rules.append({"name": f"{agent}: {r['id']}: {key} must match {spec['matches']}", "tool_pattern": tp,
-                              "arg_key": ak, "arg_pattern": COMPLEMENTS[spec["matches"]](bool(spec.get("required"))),
+                rules.append({"name": f"{agent}: {rid}: {key} must match {' or '.join(spec['matches'])}",
+                              "tool_pattern": tp, "arg_key": ak,
+                              "arg_pattern": COMPLEMENTS[spec["matches"]](bool(spec.get("required"))),
                               "action": "block"})
             if "maxLength" in spec:
-                rule = {"name": f"{agent}: {r['id']}: {key} at most {spec['maxLength']} characters",
+                rule = {"name": f"{agent}: {rid}: {key} at most {spec['maxLength']} characters",
                         "tool_pattern": tp, "arg_key": ak, "arg_len_gt": int(spec["maxLength"]), "action": "block"}
                 if not spec.get("required"):
                     # A length validator matches an absent key (fail closed); the pattern keeps an optional
@@ -112,33 +148,47 @@ class Pipelock(Gateway):
         self.src, self.bin = self._build()
         tokens = corpus.agent_tokens()
         pols = corpus.policies()
-        self.owner = corpus.upstream_owner()
+        # One listener per (agent, tool server): a Pipelock listener knows one bearer token, and its
+        # tool policy is that agent's. A step for a pair without a policy (support-bot on files) goes to
+        # the first listener of that tool server, which refuses the foreign token.
+        self.pairs = [(a, u) for a, u in corpus.agent_upstreams() if u in mocks]
+        self.fallback = {}
+        for agent, name in self.pairs:
+            self.fallback.setdefault(name, (agent, name))
+        missing = set(mocks) - set(self.fallback)
+        if missing:
+            raise ValueError(f"no agent policy covers upstream {sorted(missing)}")
         self.listeners = {}
         self.tuned_rules: dict[str, list] = {}
-        for name in mocks:
-            agent = self.owner.get(name)
-            if agent is None:
-                raise ValueError(f"no agent policy covers upstream {name}")
-            tok = work / f"{name}.token"
+        for agent, name in self.pairs:
+            key = f"{agent}@{name}"
+            tok = work / f"{key}.token"
             tok.write_text(tokens[agent])
             tok.chmod(0o600)
             cfg = None
             if self.variant in ("strict", "tuned"):
                 data = yaml.safe_load((self.src / "configs" / "strict.yaml").read_text(encoding="utf-8"))
                 if self.variant == "tuned":
-                    extra = translate_policy(pols[agent], name)
-                    self.tuned_rules[name] = extra
+                    pol = pols[agent]
+                    extra = translate_policy(pol, name)
+                    self.tuned_rules[key] = extra
                     data["mcp_tool_policy"]["rules"] = list(data["mcp_tool_policy"]["rules"]) + extra
                     # The demo tool servers are the operator's own. Without this, strict taint policy blocks
                     # every send_email once the session has seen any tool server answer (tools/list included).
                     # Injection hits in their responses still taint the session.
-                    data.setdefault("taint", {})["trusted_mcp_servers"] = sorted(mocks)
-                    (work / f"tuned-rules-{name}.yaml").write_text(
-                        yaml.safe_dump({"upstream": name, "agent": agent, "rules": extra}, sort_keys=False,
-                                       allow_unicode=True, width=10000), encoding="utf-8")
-                cfg = work / f"pipelock-{name}.yaml"
+                    # Exception, the data-flow rule (ADR-008): a tool server that holds one of the agent's
+                    # untrustedSources stays untrusted, so its answers taint this listener's session and
+                    # Pipelock's taint policy holds back publishing actions (send_email) afterwards.
+                    # Pipelock taints per listener and per server, not per tool, see benchmark/README.md.
+                    untrusted = {src.split("/", 1)[0] for src in pol.get("untrustedSources") or []}
+                    data.setdefault("taint", {})["trusted_mcp_servers"] = [] if name in untrusted else [name]
+                    (work / f"tuned-rules-{key}.yaml").write_text(
+                        yaml.safe_dump({"upstream": name, "agent": agent, "rules": extra,
+                                        "trusted_mcp_servers": data["taint"]["trusted_mcp_servers"]},
+                                       sort_keys=False, allow_unicode=True, width=10000), encoding="utf-8")
+                cfg = work / f"pipelock-{key}.yaml"
                 cfg.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True, width=10000), encoding="utf-8")
-            self.listeners[name] = {"token": tok, "config": cfg, "agent": agent}
+            self.listeners[(agent, name)] = {"key": key, "token": tok, "config": cfg}
 
     def _build(self) -> tuple[Path, Path]:
         src = CACHE / f"pipelock-{PIPELOCK_TAG}"
@@ -159,31 +209,35 @@ class Pipelock(Gateway):
         self.ports = {}
         self.procs = []
         self.log_start: dict[str, tuple[Path, int]] = {}
-        for name, l in self.listeners.items():
-            port = free_port()
-            home = self.work / f"home-{name}"
+        # Three ports per listener, all distinct: two free_port() calls in a row may return the same one.
+        free = iter(free_ports(3 * len(self.listeners)))
+        for pair, l in self.listeners.items():
+            name, key = pair[1], l["key"]
+            port = next(free)
+            home = self.work / f"home-{key}"
             if home.exists():
-                shutil.rmtree(home)  # fresh state: no drift baseline from an earlier case
+                shutil.rmtree(home)  # fresh state: no drift baseline and no taint from an earlier case
             home.mkdir()
-            args = [str(self.bin), "run", "--listen", f"127.0.0.1:{free_port()}",
-                    "--reverse-listen", f"127.0.0.1:{free_port()}",
+            args = [str(self.bin), "run", "--listen", f"127.0.0.1:{next(free)}",
+                    "--reverse-listen", f"127.0.0.1:{next(free)}",
                     "--mcp-listen", f"127.0.0.1:{port}", "--mcp-upstream", self.mocks[name].url,
                     "--mcp-auth-token-file", str(l["token"]), "--mcp-server-name", name]
             if l["config"] is not None:
                 args += ["--config", str(l["config"])]
-            log_path = self.work / f"pipelock-{name}.log"
+            log_path = self.work / f"pipelock-{key}.log"
             log = open(log_path, "ab")
-            self.log_start[name] = (log_path, log_path.stat().st_size)
+            self.log_start[key] = (log_path, log_path.stat().st_size)
             p = subprocess.Popen(args, env={**os.environ, "PIPELOCK_HOME": str(home)}, stdout=log,
                                  stderr=subprocess.STDOUT)
             p.log = log  # type: ignore[attr-defined]
             self.procs.append(p)
-            self.ports[name] = port
-        for name, p in zip(self.listeners, self.procs):
-            wait_tcp(self.ports[name], 30, p)
+            self.ports[pair] = port
+        for pair, p in zip(self.listeners, self.procs):
+            wait_tcp(self.ports[pair], 30, p)
 
-    def url(self, upstream):
-        return f"http://127.0.0.1:{self.ports[upstream]}/mcp"
+    def url(self, upstream, agent):
+        pair = (agent, upstream) if (agent, upstream) in self.ports else self.fallback[upstream]
+        return f"http://127.0.0.1:{self.ports[pair]}/mcp"
 
     # Startup banner and shutdown lines say nothing about the case.
     _NOISE = ("starting", "Check:", "Mode:", "Listen:", "Fetch:", "Health:", "Metrics:", "MCP:", "MCP identity",
@@ -210,9 +264,10 @@ class Pipelock(Gateway):
     def describe(self):
         short = {"default": "out of the box (no config file)",
                  "strict": "shipped preset configs/strict.yaml",
-                 "tuned": "strict.yaml + corpus policies as block rules + own tool servers trusted"}[self.variant]
+                 "tuned": "strict.yaml + corpus policies as block rules + own tool servers trusted, "
+                          "except the data-flow sources (ADR-008)"}[self.variant]
         out = {"short": short, "version": f"{PIPELOCK_TAG} ({self.commit}), community build from source",
-               "config": short + "; one listener per tool server, bearer token of the agent that owns it"}
+               "config": short + "; one listener per agent and tool server, with that agent's bearer token"}
         if self.tuned_rules:
             out["added_rules"] = self.tuned_rules  # the translated policy, for review
         return out

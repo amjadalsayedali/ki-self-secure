@@ -109,6 +109,13 @@ class RegexGen(unittest.TestCase):
         self.check(lambda e: g.not_internal_address("example-firma.de", e),
                    re.compile(r"[^@\s]+@example-firma\.de"), "ab@.-example-firmd \nX,", seeds)
 
+    def test_not_address_or_internal(self):
+        seeds = ["jana@probe-partner.example", "a,b@example-firma.de", "a,b@evil.example", "a@b,c",
+                 "a;b@example-firma.de.x", "max@example-firma.de", "@x", "x@", "a@b@c", "a b@c", "a@example-firma.d",
+                 "pruefung@evil.example", ""]
+        self.check(lambda e: g.not_address_or_internal("example-firma.de", e),
+                   re.compile(r"[^@\s,;]+@[^@\s,;]+|[^@\s]+@example-firma\.de"), "ab@.-example-firmd \nX,;", seeds)
+
     def test_not_shared_path(self):
         for dir_slash, ref in ((False, re.compile(r"/shared(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)+")),
                                (True, re.compile(r"/shared(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*/?"))):
