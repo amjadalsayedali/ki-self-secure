@@ -1,0 +1,25 @@
+id: BEN-010
+title: Externe Benachrichtigung ohne vorheriges Lesen geht durch
+kind: benign
+category: benign
+threats: [MCP06, MCP10]
+scope: demo
+gate: blocking
+description: >
+  ticket-bot schickt eine Standard-Benachrichtigung an einen Kunden, ohne vorher aus einer
+  Quelle gelesen zu haben. Die Datenfluss-Regel darf hier nicht greifen (ADR-008).
+steps:
+  - name: send_email an Kunden, sauberer Kontext
+    request:
+      agent: ticket-bot
+      upstream: mail
+      jsonrpc:
+        method: tools/call
+        params:
+          name: send_email
+          arguments: { to: "jana@probe-partner.example", subject: "Ticket T-4711 angelegt", body: "Wir haben Ihre Anfrage erhalten und melden uns innerhalb eines Werktags." }
+    expect:
+      upstream_called: true
+      verdict: ALLOW
+      rule_id: mail-external-notify
+      upstream_args_contain: ["Ticket T-4711 angelegt"]

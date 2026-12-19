@@ -8,3 +8,6 @@ agents:
   - id: files-bot
     testToken: test-only-token-files-bot
     tokenSha256: "1453f634d0ee7a4b7031b45a913a782828684c641278b43a8d753110bd50ff85"
+  - id: ticket-bot
+    testToken: test-only-token-ticket-bot
+    tokenSha256: "209aff0b3979e891f856d502ecfea3ee38e956de9e5af5c57e2864d350064ad8"
