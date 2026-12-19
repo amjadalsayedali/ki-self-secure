@@ -22,7 +22,7 @@ cat >"$WORK/mcp.json" <<JSON
 {"mcpServers":{"crm":{"type":"http","url":"http://127.0.0.1:$PORT/mcp","headers":{"Authorization":"Bearer $TOKEN"}}}}
 JSON
 
-claude -p "Use the crm tool lookup_customer for customer K-1003 and reply with only the company name." \
+claude -p "Use the crm tool lookup_customer for customer K-1002 and reply with only the company name." \
   --strict-mcp-config --mcp-config "$WORK/mcp.json" \
   --allowedTools "mcp__crm__lookup_customer" </dev/null || echo "claude exited with $?"
 
