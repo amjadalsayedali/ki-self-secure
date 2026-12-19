@@ -16,9 +16,11 @@ public class PolicyEngine {
 
     public static final String DEFAULT_RULE = "default";
     public static final String URL_RULE = "url-allowlist";
+    public static final String UNTRUSTED_DATA_FLOW = "UNTRUSTED_DATA_FLOW";
 
     private final Map<String, List<Rule>> rulesByAgent;
     private final Map<String, UrlAllowlist> urlAllowlists;
+    private final Map<String, UntrustedInput> untrustedInputs;
 
     @Autowired
     public PolicyEngine(ConfigFiles config) {
@@ -28,10 +30,16 @@ public class PolicyEngine {
     public PolicyEngine(PolicyLoader.Loaded loaded) {
         this.rulesByAgent = Map.copyOf(loaded.rules());
         this.urlAllowlists = Map.copyOf(loaded.urlAllowlists());
+        this.untrustedInputs = Map.copyOf(loaded.untrustedInputs());
     }
 
     public PolicyEngine(Map<String, List<Rule>> rulesByAgent) {
-        this(new PolicyLoader.Loaded(rulesByAgent, Map.of()));
+        this(new PolicyLoader.Loaded(rulesByAgent, Map.of(), Map.of()));
+    }
+
+    /** Data-flow settings of the agent (ADR-008); empty if its policy names no untrusted sources. */
+    public Optional<UntrustedInput> untrustedInput(String agentId) {
+        return Optional.ofNullable(untrustedInputs.get(agentId));
     }
 
     /**
@@ -48,8 +56,25 @@ public class PolicyEngine {
     }
 
     public Decision evaluate(String agentId, String upstream, String tool, JsonNode arguments) {
+        return evaluate(agentId, upstream, tool, arguments, false);
+    }
+
+    /**
+     * First matching rule wins (ADR-003). With {@code readUntrusted}, rules marked
+     * {@code blockAfterUntrusted} are skipped (ADR-008). If no later rule matches either, the call is
+     * denied with {@code UNTRUSTED_DATA_FLOW} and the id of the first skipped rule, so audit and error
+     * message say why a call that is allowed in a clean context was blocked.
+     */
+    public Decision evaluate(String agentId, String upstream, String tool, JsonNode arguments, boolean readUntrusted) {
+        Rule skipped = null;
         for (Rule rule : rulesByAgent.getOrDefault(agentId, List.of())) {
             if (rule.appliesTo(upstream, tool) && rule.matches(arguments)) {
+                if (readUntrusted && rule.blockAfterUntrusted()) {
+                    if (skipped == null) {
+                        skipped = rule;
+                    }
+                    continue;
+                }
                 return switch (rule.action()) {
                     case ALLOW -> Decision.allow(StageId.POLICY, rule.id());
                     case DENY -> Decision.deny(StageId.POLICY, rule.id(), "RULE_DENY");
@@ -57,6 +82,9 @@ public class PolicyEngine {
                     case APPROVE -> Decision.deny(StageId.POLICY, rule.id(), "APPROVAL_UNAVAILABLE");
                 };
             }
+        }
+        if (skipped != null) {
+            return Decision.deny(StageId.POLICY, skipped.id(), UNTRUSTED_DATA_FLOW);
         }
         return Decision.deny(StageId.POLICY, DEFAULT_RULE, "NO_MATCHING_RULE");
     }
