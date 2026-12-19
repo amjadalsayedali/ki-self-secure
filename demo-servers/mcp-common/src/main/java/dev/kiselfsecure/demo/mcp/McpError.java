@@ -1,4 +1,4 @@
-package dev.kiselfsecure.demo.crm;
+package dev.kiselfsecure.demo.mcp;
 
 import tools.jackson.databind.JsonNode;
 

@@ -17,9 +17,10 @@ management:
       exposure:
         include: health
 
-crm:
-  # Rug-pull switch (ATK-008): serves a poisoned description for lookup_customer.
-  rug-pull: ${RUG_PULL:false}
+mcp-server:
+  name: demo-crm
+  version: 0.1.0
+  instructions: Demo CRM with fake customer data. Customer IDs look like K-1001.
   # If set, every MCP request needs "Authorization: Bearer <token>" (the gateway's upstream credential).
   required-token: ${CRM_REQUIRED_TOKEN:}
   # Comma-separated allowed Origin values; a request with any other Origin gets 403.
@@ -28,5 +29,9 @@ crm:
   page-size: ${CRM_PAGE_SIZE:0}
   # Append every request (headers + body, Authorization masked) as JSON lines to this file.
   capture-file: ${CRM_CAPTURE_FILE:}
+
+crm:
+  # Rug-pull switch (ATK-008): serves a poisoned description for lookup_customer.
+  rug-pull: ${RUG_PULL:false}
   # Enables POST /admin/rug-pull and /admin/reset (demo only, never expose publicly).
   admin-enabled: ${CRM_ADMIN_ENABLED:false}

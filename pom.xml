@@ -20,6 +20,7 @@
 
     <modules>
         <module>gateway</module>
+        <module>demo-servers/mcp-common</module>
         <module>demo-servers/crm</module>
         <module>demo-servers/mail</module>
         <module>naive-agent</module>

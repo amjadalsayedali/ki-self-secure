@@ -1,9 +1,12 @@
 package dev.kiselfsecure.demo.crm;
 
-import static dev.kiselfsecure.demo.crm.McpTestClient.JSON;
-import static dev.kiselfsecure.demo.crm.McpTestClient.headers;
-import static dev.kiselfsecure.demo.crm.McpTestClient.meta;
-import static dev.kiselfsecure.demo.crm.McpTestClient.request;
+import dev.kiselfsecure.demo.mcp.McpError;
+import dev.kiselfsecure.demo.mcp.McpHandler;
+import dev.kiselfsecure.demo.mcp.McpTestClient;
+import static dev.kiselfsecure.demo.mcp.McpTestClient.JSON;
+import static dev.kiselfsecure.demo.mcp.McpTestClient.headers;
+import static dev.kiselfsecure.demo.mcp.McpTestClient.meta;
+import static dev.kiselfsecure.demo.mcp.McpTestClient.request;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.charset.StandardCharsets;
