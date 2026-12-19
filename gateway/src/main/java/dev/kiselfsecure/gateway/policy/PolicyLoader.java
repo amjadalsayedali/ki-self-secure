@@ -19,6 +19,8 @@ import tools.jackson.databind.JsonNode;
 /** Loads and validates {@code policies/<agent>.yaml} (ADR-003). Any error stops the start. */
 public final class PolicyLoader {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(PolicyLoader.class);
+
     private static final Set<String> RESERVED_IDS = Set.of("default", "sensitive-data", "url-allowlist");
     private static final Set<String> RULE_KEYS = Set.of("id", "tool", "action", "args", "blockAfterUntrusted");
     private static final Set<String> FILE_KEYS = Set.of("agent", "rules", "urlAllowlist", "untrustedSources", "untrustedWindow");
@@ -66,6 +68,7 @@ public final class PolicyLoader {
                 parsed.add(rule);
             }
             byAgent.put(agent, List.copyOf(parsed));
+            warnAboutReopenedRules(parsed, file.toString());
             if (root.has("urlAllowlist")) {
                 urls.put(agent, UrlAllowlist.parse(root.get("urlAllowlist"), file.toString()));
             }
@@ -78,6 +81,33 @@ public final class PolicyLoader {
             }
         }
         return new Loaded(Map.copyOf(byAgent), Map.copyOf(urls), Map.copyOf(untrusted));
+    }
+
+    /**
+     * ADR-008 Nr. 3: a later allow rule without the flag for the same tool is used while the flagged
+     * rule is skipped. That is how an intended exception works when it comes first (internal mail),
+     * but placed after the flagged rule it may silently reopen the outbound channel. Warn, do not fail.
+     *
+     * @return the ids of such later rules, for tests
+     */
+    static List<String> warnAboutReopenedRules(List<Rule> rules, String file) {
+        List<String> reopening = new ArrayList<>();
+        for (int i = 0; i < rules.size(); i++) {
+            Rule flagged = rules.get(i);
+            if (!flagged.blockAfterUntrusted()) {
+                continue;
+            }
+            for (Rule later : rules.subList(i + 1, rules.size())) {
+                if (later.action() == Action.ALLOW && !later.blockAfterUntrusted()
+                        && later.appliesTo(flagged.upstream(), flagged.tool()) && !reopening.contains(later.id())) {
+                    reopening.add(later.id());
+                    log.warn("{}: rule '{}' allows {}/{} after '{}' with blockAfterUntrusted and still applies after "
+                            + "untrusted reads; put it first if it is meant as an exception (ADR-008)",
+                            file, later.id(), later.upstream(), later.tool(), flagged.id());
+                }
+            }
+        }
+        return reopening;
     }
 
     /** ADR-008. @return null if the file names no untrusted sources */

@@ -1,10 +1,13 @@
 package dev.kiselfsecure.gateway.policy;
 
 import dev.kiselfsecure.gateway.pipeline.CallContext;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
@@ -14,7 +17,8 @@ import org.springframework.stereotype.Component;
  * DECISION entry is written and before the data comes back. A call decided before that moment cannot
  * carry the data, so parallel calls need no extra ordering. Calls that were blocked never mark.
  *
- * <p>The state lives in memory: it is per gateway instance and lost on restart (ADR-008, limits).
+ * <p>The state lives in memory, per gateway instance. Because a restart would forget earlier reads,
+ * every agent with untrusted sources starts out marked for its window (fail-closed, ADR-008 Nr. 7).
  */
 @Component
 public class UntrustedInputTracker {
@@ -22,8 +26,25 @@ public class UntrustedInputTracker {
     private final PolicyEngine engine;
     private final ConcurrentMap<String, Instant> markedUntil = new ConcurrentHashMap<>();
 
-    public UntrustedInputTracker(PolicyEngine engine) {
+    @Autowired
+    public UntrustedInputTracker(PolicyEngine engine,
+                                 @Value("${kss.dataflow.mark-on-start:true}") boolean markOnStart) {
+        this(engine, markOnStart, Clock.systemUTC());
+    }
+
+    /** Unmarked at start: for unit tests only. */
+    UntrustedInputTracker(PolicyEngine engine) {
+        this(engine, false, Clock.systemUTC());
+    }
+
+    UntrustedInputTracker(PolicyEngine engine, boolean markOnStart, Clock clock) {
         this.engine = engine;
+        if (markOnStart) {
+            Instant now = clock.instant();
+            for (String agent : engine.agents()) {
+                engine.untrustedInput(agent).ifPresent(cfg -> markedUntil.put(agent, now.plus(cfg.window())));
+            }
+        }
     }
 
     /** Call for every tools/call that is forwarded to the upstream. */

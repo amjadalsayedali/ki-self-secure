@@ -33,6 +33,14 @@ der Agent aufgerufen hat.
    ohne Quellen oder außerhalb des Bereichs.
 6. **Parallele Aufrufe:** Markiert wird beim Weiterleiten der Quelle. Ein Aufruf, der davor entschieden
    wurde, kann die Daten dieser Quelle noch nicht enthalten. Es braucht also keine Sperre.
+7. **Fail-Closed nach dem Start** (Review #19): Die Markierung liegt im Speicher. Damit ein Neustart
+   (Deploy, Absturz) die Sperre nicht aufhebt, gilt jeder Agent mit `untrustedSources` ab dem Start für
+   sein `untrustedWindow` als markiert. Externe Mails dieser Agenten sind nach einem Neustart also bis
+   zu 30 Minuten gesperrt. Abschalten nur für Testläufe mit frischem Gateway je Fall
+   (`kss.dataflow.mark-on-start=false`, Benchmark). Später kann eine Wiederherstellung aus dem Audit das lockern.
+8. **Warnung beim Laden:** Folgt auf eine Regel mit Flag eine `allow`-Regel ohne Flag für dasselbe
+   Werkzeug, schreibt der Start eine Warnung ins Log: Sie würde nach dem Lesen fremder Daten den Ausgang
+   still wieder öffnen. Kein Startfehler, weil gewollte Ausnahmen (interne Mail) davor stehen.
 
 ```yaml
 agent: ticket-bot
@@ -53,9 +61,11 @@ rules:
 - **Je Agent, nicht je Gespräch:** MCP 2026-07-28 hat keine Sessions (ADR-005). Laufen mehrere
   Gespräche mit demselben Agent-Token, markiert eines alle. Wer das trennen will, gibt jedem Einsatz
   ein eigenes Token.
-- **Nur im Speicher:** Nach einem Neustart ist die Markierung weg, bei mehreren Instanzen sieht jede nur
-  ihre Aufrufe. Für die Demo gibt es eine Instanz. Später: Markierung beim Start aus den
-  `DECISION`-Einträgen der letzten `untrustedWindow` im Audit wiederherstellen.
+- **Nur im Speicher:** Nach einem Neustart gilt deshalb jeder Agent mit Quellen als markiert (Nr. 7).
+  Bei mehreren Instanzen sieht jede nur ihre Aufrufe; für die Demo gibt es eine Instanz.
+- **Das Fenster ist eine Näherung:** Es läuft ab, der Kontext des Modells nicht. Liest ein Agent eine
+  präparierte Notiz und schreibt 31 Minuten später im selben Gespräch nach außen, greift die Regel nicht
+  mehr. Für lange Gespräche ein größeres Fenster (bis 24 h) oder ein Token je Gespräch.
 - **Nur Werkzeugverkehr:** Was der Nutzer selbst in den Chat kopiert, sieht die Firewall nicht.
 - **Ausgänge müssen Regeln mit Flag sein:** Ein Werkzeug, das nach außen schreibt und dessen Regel das
   Flag nicht trägt, bleibt offen. Das Flag ist im Review sichtbar, wie `any: true`.

@@ -122,7 +122,8 @@ service from starting.
 the agent counts as having read untrusted data for `untrustedWindow` (default 30 minutes). While it does,
 rules marked `blockAfterUntrusted: true` (for example external mail) do not apply; if no later rule
 matches, the call is denied with reason `UNTRUSTED_DATA_FLOW`. This stops exfiltration after an indirect
-prompt injection without recognising any pattern in the text. The mark is per agent and kept in memory.
+prompt injection without recognising any pattern in the text. The mark is per agent and kept in memory;
+after a restart every agent with untrusted sources starts out marked for its window (fail-closed).
 
 ## 6. Tool pinning (S2)
 

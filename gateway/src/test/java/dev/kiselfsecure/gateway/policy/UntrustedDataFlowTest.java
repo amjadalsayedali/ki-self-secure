@@ -37,6 +37,30 @@ class UntrustedDataFlowTest {
     }
 
     @Test
+    void afterStartEveryAgentWithSourcesIsMarkedForItsWindow() {
+        UntrustedInputTracker fresh = new UntrustedInputTracker(engine, true, java.time.Clock.fixed(T0, java.time.ZoneOffset.UTC));
+        assertThat(fresh.hasReadUntrusted("ticket-bot", T0.plus(Duration.ofMinutes(29)))).isTrue();
+        assertThat(fresh.hasReadUntrusted("ticket-bot", T0.plus(Duration.ofMinutes(30)))).isFalse();
+        assertThat(fresh.hasReadUntrusted("support-bot", T0)).isFalse();
+    }
+
+    @Test
+    void warnsAboutLaterAllowRuleWithoutFlag() {
+        Rule internal = new Rule("internal", "mail", "send_email", Action.ALLOW, null);
+        Rule flagged = new Rule("ext", "mail", "send_email", Action.ALLOW, null, true);
+        Rule broad = new Rule("any-mail", "mail", "send_email", Action.ALLOW, null);
+        Rule approve = new Rule("ext-approve", "mail", "send_email", Action.APPROVE, null);
+        Rule other = new Rule("crm", "crm", "lookup_customer", Action.ALLOW, null);
+        assertThat(PolicyLoader.warnAboutReopenedRules(List.of(internal, flagged, approve, other, broad), "f"))
+                .containsExactly("any-mail");
+        assertThat(PolicyLoader.warnAboutReopenedRules(engineRules("ticket-bot"), "f")).isEmpty();
+    }
+
+    private static List<Rule> engineRules(String agent) {
+        return PolicyLoader.load(List.of(POLICIES.resolve(agent + ".yaml"))).get(agent);
+    }
+
+    @Test
     void cleanContextAllowsExternalMail() {
         Decision d = stage.onRequest(call("ticket-bot", "mail/send_email", EXTERNAL, T0));
         assertThat(d).extracting(Decision::verdict, Decision::ruleId).containsExactly(Verdict.ALLOW, "mail-external-notify");
