@@ -26,7 +26,7 @@ Lizenzdatei); was heute offen ist, bleibt offen.
 |---|---|---|
 | **Apache 2.0** (gewählt) | Bei Firmen bekannt und freigegeben; ausdrückliche Patentlizenz; erlaubt eigene bezahlte Erweiterungen; Standard bei Infrastruktur-Werkzeugen | Ein Konkurrent kann den Kern in ein geschlossenes Produkt übernehmen |
 | MIT | Noch einfacher | Keine Patentklausel, kein NOTICE; für ein Sicherheitsprodukt mit Firmenkunden schwächer |
-| AGPL-3.0 | Schützt vor Cloud-Anbietern, die den Kern als Dienst verkaufen | Viele Firmen verbieten AGPL intern; Gateway sitzt im Netzwerkpfad, also greift die Netzwerk-Klausel sofort; bremst genau die Verbreitung, auf die der Plan setzt. Für kommerzielle Erweiterungen bräuchte es von jedem Beitragenden ein CLA |
+| AGPL-3.0 | Schützt vor Cloud-Anbietern, die den Kern als Dienst verkaufen | Viele Firmen verbieten AGPL intern; Gateway sitzt im Netzwerkpfad, also greift die Netzwerk-Klausel sofort; bremst genau die Verbreitung über GitHub und MCP-Verzeichnisse. Für kommerzielle Erweiterungen bräuchte es von jedem Beitragenden ein CLA |
 | BSL / FSL (Source-available) | Schutz vor Konkurrenz, nach 2–4 Jahren Apache | Nicht Open Source im Sinne der OSI; MCP-Verzeichnisse, Awesome-Listen und Sicherheits-Community reagieren skeptisch; widerspricht der Botschaft „quelloffene MCP-Firewall“ |
 
 ## Folgen
