@@ -12,7 +12,8 @@ Java 21 · Spring Boot 4 · PostgreSQL 17 · Testcontainers · Docker Compose ·
 
 ## Quickstart
 
-Needs only Docker with Compose v2. No Java, no accounts, nothing leaves your machine.
+Needs only Docker with Compose v2. No Java, no accounts, and no demo data leaves your machine
+(the first run downloads images and build dependencies).
 
 ```bash
 git clone https://github.com/amjadalsayedali/ki-self-secure.git && cd ki-self-secure

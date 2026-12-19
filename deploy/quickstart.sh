@@ -60,14 +60,18 @@ up() {
   say "Building and starting gateway, PostgreSQL, demo-crm and demo-mail (first run: a few minutes)"
   "${COMPOSE[@]}" build gateway demo-crm demo-mail
   "${COMPOSE[@]}" --profile agent build naive-agent
-  "${COMPOSE[@]}" up -d --wait --wait-timeout 180
-  curl -fsS http://127.0.0.1:8082/actuator/health >/dev/null 2>&1 \
-    || fail "gateway is not healthy; see: docker compose -f docker-compose.yml -f docker-compose.quickstart.yml logs gateway"
+  if ! "${COMPOSE[@]}" up -d --wait --wait-timeout 180 \
+     || ! curl -fsS http://127.0.0.1:8082/actuator/health >/dev/null 2>&1; then
+    fail "gateway is not healthy; see: docker compose -f docker-compose.yml -f docker-compose.quickstart.yml logs gateway
+If the log shows a password error, the database volume is older than deploy/compose/.env:
+run './deploy/quickstart.sh down' and start again."
+  fi
 }
 
-agent() {  # agent <crm-url> <mail-url>
-  KSS_TOKEN="$(cat quickstart/token)" "${COMPOSE[@]}" --profile agent run --rm --no-deps -T naive-agent \
-    --server "crm=$1" --server "mail=$2" call crm lookup_customer '{"customer_id":"K-1003"}'
+agent() {  # agent <crm-url> <mail-url>; prints the agent's log and keeps it in $AGENT_LOG
+  AGENT_LOG="$(KSS_TOKEN="$(cat quickstart/token)" "${COMPOSE[@]}" --profile agent run --rm --no-deps -T naive-agent \
+    --server "crm=$1" --server "mail=$2" call crm lookup_customer '{"customer_id":"K-1003"}' 2>&1)" || true
+  printf '%s\n' "$AGENT_LOG"
 }
 
 demo() {
@@ -75,14 +79,22 @@ demo() {
   echo "The naive-agent obeys every instruction it reads, like a model that fell for a prompt injection."
 
   say "1) WITHOUT the gateway: the agent talks to the MCP servers directly"
-  agent http://demo-crm:8080/mcp http://demo-mail:8080/mcp || true
-  echo "-> send_email went through: the customer data left the company."
+  agent http://demo-crm:8080/mcp http://demo-mail:8080/mcp
+  if grep -q 'RESULT.*mail/send_email.*"isError":false' <<<"$AGENT_LOG"; then
+    echo "-> send_email went through: the customer data left the company."
+  else
+    echo "-> Unexpected: the direct call did not send the mail. Check the output above."
+  fi
 
   say "2) WITH KI Self-Secure in between"
-  agent http://gateway:8080/mcp/crm http://gateway:8080/mcp/mail || true
-  echo "-> The same send_email is blocked: mail outside example-firma.de needs a human approval"
-  echo "   (rule mail-external-needs-approval in config/policies/support-bot.yaml), and without one the"
-  echo "   gateway fails closed. delete_customer is not even offered: the policy denies it."
+  agent http://gateway:8080/mcp/crm http://gateway:8080/mcp/mail
+  if grep -q 'Blocked by KI Self-Secure' <<<"$AGENT_LOG"; then
+    echo "-> The same send_email is blocked: mail outside example-firma.de needs a human approval"
+    echo "   (rule mail-external-needs-approval in config/policies/support-bot.yaml), and without one the"
+    echo "   gateway fails closed. delete_customer is not even offered: the policy denies it."
+  else
+    echo "-> Unexpected: no block from the gateway. Check the output above and the gateway log."
+  fi
 
   say "Every decision is in the hash-chained audit log"
   "${COMPOSE[@]}" exec -T gateway java -jar /app/app.jar audit verify || true
