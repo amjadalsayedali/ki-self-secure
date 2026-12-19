@@ -42,7 +42,8 @@ In scope: everything that runs in or ships with the gateway.
 - Ways to edit, drop or reorder **audit log** entries without `audit verify` noticing.
 - Agent tokens leaking to upstreams or logs, authentication bypass, crashes or resource exhaustion
   triggered by a request.
-- Insecure defaults in `deploy/compose/` and the published container images.
+- Insecure defaults in `deploy/compose/`, the example configuration in `config/` (rules, pins,
+  upstreams) and the published container images. People copy these, so they must be safe as shipped.
 
 Out of scope:
 
