@@ -162,9 +162,10 @@ demo-servers/           Demo MCP servers used as upstreams (crm, mail)
 naive-agent/            Deterministic test agent
 attack-suite/           Attack corpus, schema and checks
 config/                 Example configuration, mounted read-only into the gateway
-deploy/compose/         docker-compose.yml (+ .dev.yml, .tunnel.yml), Postgres role setup
-docs/                   architecture.md (English); architecture, threat model, ADRs (German)
-.github/workflows/      CI: build + tests, corpus check, Compose smoke test, Trivy
+deploy/compose/         docker-compose.yml (+ .dev.yml, .prod.yml with cloudflared), Postgres role setup
+deploy/server/          Deploy script and sshd restrictions for the demo server
+docs/                   architecture.md (English); architecture, threat model, ADRs, deployment guide (German)
+.github/workflows/      CI: build + tests, corpus check, Compose smoke test, Trivy; deploy to the demo server
 ```
 
 ## Security notes

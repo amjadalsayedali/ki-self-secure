@@ -166,7 +166,7 @@ upstreams that try to stream or ask the agent questions.
 - **Local:** `docker compose` with `gateway`, `postgres:17`, `demo-crm`, `demo-mail`. Containers run
   read-only with `no-new-privileges`. The base file publishes no ports; `docker-compose.dev.yml` publishes
   the gateway on `127.0.0.1` only.
-- **Live demo (*planned*):** a Cloudflare Tunnel (`docker-compose.tunnel.yml`) makes an outbound
+- **Live demo (*planned*):** a Cloudflare Tunnel (`docker-compose.prod.yml`, guide in `docs/deployment.md`) makes an outbound
   connection, so no router port is opened. Only `/mcp/*` is exposed; database, demo servers and actuator
   stay internal ([ADR-006](adr/ADR-006-deployment-cloudflare-tunnel.md)).
 - **CI (GitHub Actions):** build with unit and Testcontainers tests, static corpus check, Compose smoke
