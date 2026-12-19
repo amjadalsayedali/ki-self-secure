@@ -26,7 +26,9 @@ java -jar target/naive-agent-0.1.0-SNAPSHOT.jar \
 
 Behind Cloudflare Access (live demo, `docs/deployment.md`) set `CF_ACCESS_CLIENT_ID` and
 `CF_ACCESS_CLIENT_SECRET`; the agent then sends `CF-Access-Client-Id` and `CF-Access-Client-Secret`
-on every request. Other headers: `--header "Name: value"` (repeatable). Protocol headers
+on every request. Pass secrets only through these variables: a value given with `--header` shows
+up in the process list and the shell history. Other, non-secret headers: `--header "Name: value"`
+(repeatable). Protocol headers
 (`Authorization`, `Mcp-*`, `MCP-Protocol-Version`, `Accept`, `Content-Type`) cannot be overridden.
 
 ```bash
