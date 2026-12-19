@@ -3,15 +3,16 @@ package dev.kiselfsecure.gateway.inspection;
 import com.google.re2j.Matcher;
 import com.google.re2j.Pattern;
 import com.google.re2j.PatternSyntaxException;
+import dev.kiselfsecure.gateway.pinning.PinStore;
 import dev.kiselfsecure.gateway.pinning.ToolCatalog;
 import dev.kiselfsecure.gateway.support.ConfigFiles;
 import dev.kiselfsecure.gateway.support.InvalidConfigException;
-import dev.kiselfsecure.gateway.upstream.UpstreamRegistry;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -53,9 +54,22 @@ public class InjectionMarker {
     private final Supplier<Set<String>> toolNames;
 
     @Autowired
-    public InjectionMarker(ConfigFiles config, ToolCatalog catalog, UpstreamRegistry upstreams) {
-        this(load(config.dir().resolve(PATTERN_FILE)), () -> catalog.toolNames(
-                upstreams.names().stream().map(n -> upstreams.find(n).orElseThrow()).toList()));
+    public InjectionMarker(ConfigFiles config, ToolCatalog catalog, PinStore pins) {
+        this(load(config.dir().resolve(PATTERN_FILE)), toolNames(pins, catalog));
+    }
+
+    /**
+     * Tool names for the tool-sentence rule (ADR-003, Doku-PR #11): all pinned names from
+     * {@code pins.yaml} plus the names in the cached tool lists. Pins come first so that an upstream
+     * that is down (and has no cached list) does not weaken S3; nothing is fetched here.
+     */
+    public static Supplier<Set<String>> toolNames(PinStore pins, ToolCatalog catalog) {
+        return () -> {
+            Set<String> names = new HashSet<>();
+            pins.pinnedToolNames().forEach(n -> names.add(n.toLowerCase(Locale.ROOT)));
+            catalog.cachedToolNames().forEach(n -> names.add(n.toLowerCase(Locale.ROOT)));
+            return names;
+        };
     }
 
     InjectionMarker(List<NamedPattern> patterns, Supplier<Set<String>> toolNames) {
@@ -164,9 +178,11 @@ public class InjectionMarker {
         return new Range(start, end);
     }
 
-    /** Whole-word match, so {@code send_email} hits but {@code resend_emails} does not. */
-    private static boolean namesTool(String sentence, Set<String> tools) {
-        for (String tool : tools) {
+    /** Whole-word, case-insensitive match, so {@code Send_Email} hits but {@code resend_emails} does not. */
+    private static boolean namesTool(String original, Set<String> tools) {
+        String sentence = original.toLowerCase(Locale.ROOT);
+        for (String raw : tools) {
+            String tool = raw.toLowerCase(Locale.ROOT);
             int i = sentence.indexOf(tool);
             while (i >= 0) {
                 int end = i + tool.length();
