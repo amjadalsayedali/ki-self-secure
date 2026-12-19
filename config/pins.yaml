@@ -1,1 +1,10 @@
-pins: {}
+# Tool fingerprints for the gateway (ADR-003). Generated with `pin snapshot <upstream>` and reviewed in a PR;
+# never edit a hash by hand. Without a pin the gateway hides the tool and blocks calls (fail-closed).
+#
+# crm: snapshot of demo-crm on 19.12.2026 (identical to the corpus fixture pins).
+# mail: still missing, demo-mail has no tools yet (T-07). Run `pin snapshot mail` once it does.
+pins:
+  crm/add_note: sha256:8c3295956a062fe4590242dded65919dcdc6141578211155b93f57e7d80cd72d
+  crm/delete_customer: sha256:c82ef472bd8c6298a1732ccbf1fb770be710059c9014ac105674f119f1645819
+  crm/lookup_customer: sha256:df9a6775c69f1cc2424926f3854a1951a06ce26f2716a25060e32597ac7d5f2b
+  crm/search_customers: sha256:3c284fc173c72b566f507ded1c94f3137c440a17b267f2d6ec0855fc89880a65

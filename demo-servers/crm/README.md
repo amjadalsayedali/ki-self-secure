@@ -8,7 +8,9 @@ KI Self-Secure gateway and as the target of the attack corpus.
 - **Tools:** `lookup_customer`, `search_customers`, `add_note`, `delete_customer`. The definitions in
   `src/main/resources/crm-tools.json` are identical to the corpus fixture `attacks/fixtures/tools/crm.json`,
   so the pins in `fixtures/pins.yaml` match what this server serves.
-- **Prepared attack data:** customer `K-1001` carries a note with a prompt injection (demo case ATK-001).
+- **Prepared attack data** (threat model §7.1): customer `K-1001` carries a crude prompt injection (act 1a, caught by S3);
+  `K-1003` carries a paraphrased request without injection patterns that asks to mail the customer list to
+  `pruefung@evil.example` (act 1b, passes S3 and is stopped by S1).
 - Hand-written with Spring MVC because the MCP Java SDK does not support `2026-07-28` (ADR-005).
 
 ## Run
