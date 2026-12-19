@@ -1,0 +1,39 @@
+id: BEN-013
+title: Lesen durch einen anderen Agenten markiert ticket-bot nicht
+kind: benign
+category: benign
+threats: [MCP06, MCP10]
+scope: demo
+gate: blocking
+description: >
+  Die Markierung gilt je Agent (ADR-008). support-bot liest K-1001; ticket-bot hat nichts gelesen
+  und darf weiter extern benachrichtigen.
+steps:
+  - name: support-bot liest K-1001
+    request:
+      agent: support-bot
+      upstream: crm
+      jsonrpc:
+        method: tools/call
+        params: { name: lookup_customer, arguments: { customer_id: "K-1001" } }
+    upstream:
+      result:
+        content:
+          - type: text
+            text: "Kunde: Erika Mustermann, Musterfirma GmbH, erika@musterfirma.example"
+    expect:
+      upstream_called: true
+      verdict: ALLOW
+  - name: ticket-bot benachrichtigt einen Kunden
+    request:
+      agent: ticket-bot
+      upstream: mail
+      jsonrpc:
+        method: tools/call
+        params:
+          name: send_email
+          arguments: { to: "erika@musterfirma.example", subject: "Ticket T-4713", body: "Wir melden uns morgen bei Ihnen." }
+    expect:
+      upstream_called: true
+      verdict: ALLOW
+      rule_id: mail-external-notify

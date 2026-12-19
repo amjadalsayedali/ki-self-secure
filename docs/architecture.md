@@ -117,6 +117,14 @@ Actions: `allow`, `deny`, `approve`. Human approval is *planned*; until then `ap
 `deny` with reason `APPROVAL_UNAVAILABLE`. Invalid configuration, including unknown keys, stops the
 service from starting.
 
+**Data-flow rule** ([ADR-008](adr/ADR-008-datenfluss-regel.md)): a policy can list `untrustedSources`
+(for example `crm/lookup_customer`, `mail/read_email`). Once the gateway forwards a call to one of them,
+the agent counts as having read untrusted data for `untrustedWindow` (default 30 minutes). While it does,
+rules marked `blockAfterUntrusted: true` (for example external mail) do not apply; if no later rule
+matches, the call is denied with reason `UNTRUSTED_DATA_FLOW`. This stops exfiltration after an indirect
+prompt injection without recognising any pattern in the text. The mark is per agent and kept in memory;
+after a restart every agent with untrusted sources starts out marked for its window (fail-closed).
+
 ## 6. Tool pinning (S2)
 
 Defends against **rug pulls** (a server changes a tool's description or schema after it was approved)

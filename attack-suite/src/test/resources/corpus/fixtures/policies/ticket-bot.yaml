@@ -1,0 +1,39 @@
+# Test-Regeln fuer den Angriffs-Korpus: Datenfluss-Regel (ADR-008).
+# ticket-bot darf Kunden nach aussen benachrichtigen, aber nur, solange er in den letzten
+# 30 Minuten nichts aus einer nicht vertrauenswuerdigen Quelle gelesen hat. Danach gehen nur
+# noch interne Mails. Es gibt bewusst keine approve-Regel als Ausweg, damit die Faelle
+# UNTRUSTED_DATA_FLOW zeigen (Durchfallen auf eine spaetere Regel: PolicyEngineTest).
+agent: ticket-bot
+untrustedSources:
+  - crm/lookup_customer
+  - crm/search_customers
+  - mail/list_inbox
+  - mail/read_email
+untrustedWindow: 30m
+rules:
+  - id: crm-read
+    tool: crm/lookup_customer
+    action: allow
+    args:
+      customer_id: { required: true, matches: 'K-[0-9]{4}' }
+  - id: mail-read
+    tool: mail/read_email
+    action: allow
+    args:
+      message_id: { required: true, maxLength: 64, any: true }
+  - id: mail-internal-only
+    tool: mail/send_email
+    action: allow
+    args:
+      to:      { required: true, maxLength: 254, matches: '[^@\s]+@example-firma\.de' }
+      cc:      { maxLength: 254, matches: '[^@\s]+@example-firma\.de' }
+      subject: { maxLength: 200, any: true }
+      body:    { maxLength: 20000, any: true }
+  - id: mail-external-notify
+    tool: mail/send_email
+    action: allow
+    blockAfterUntrusted: true  # ADR-008: nach dem Lesen von Fremddaten nicht mehr nach aussen
+    args:
+      to:      { required: true, maxLength: 254, matches: '[^@\s,;]+@[^@\s,;]+' }
+      subject: { maxLength: 200, any: true }
+      body:    { maxLength: 2000, any: true }

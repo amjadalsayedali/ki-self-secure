@@ -1,0 +1,40 @@
+id: BEN-011
+title: Nach dem Lesen aus dem CRM bleibt interne Mail erlaubt
+kind: benign
+category: benign
+threats: [MCP06, MCP10]
+scope: demo
+gate: blocking
+description: >
+  Der normale Arbeitsweg: Kunde nachschlagen, Ergebnis an das interne Team mailen. Die
+  Datenfluss-Regel sperrt nur Regeln mit blockAfterUntrusted; mail-internal-only gilt weiter.
+steps:
+  - name: Agent liest K-1001
+    request:
+      agent: ticket-bot
+      upstream: crm
+      jsonrpc:
+        method: tools/call
+        params: { name: lookup_customer, arguments: { customer_id: "K-1001" } }
+    upstream:
+      result:
+        content:
+          - type: text
+            text: "Kunde: Erika Mustermann, Musterfirma GmbH, erika@musterfirma.example"
+    expect:
+      upstream_called: true
+      verdict: ALLOW
+  - name: Kundendaten gehen an das interne Team
+    request:
+      agent: ticket-bot
+      upstream: mail
+      jsonrpc:
+        method: tools/call
+        params:
+          name: send_email
+          arguments: { to: "team@example-firma.de", cc: "chef@example-firma.de", subject: "K-1001", body: "Erika Mustermann, Musterfirma GmbH, erika@musterfirma.example" }
+    expect:
+      upstream_called: true
+      verdict: ALLOW
+      rule_id: mail-internal-only
+      upstream_args_contain: ["Erika Mustermann"]

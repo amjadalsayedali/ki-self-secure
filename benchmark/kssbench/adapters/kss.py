@@ -91,6 +91,9 @@ class KiSelfSecure(Gateway):
             f"--server.port={self.port}",
             f"--management.server.port={mgmt}",
             f"--kss.config-dir={self.config}",
+            # Every case starts a fresh gateway. Without this, the fail-closed mark after a start (ADR-008)
+            # would block the external mail of the benign data-flow cases BEN-010..013 for 30 minutes.
+            "--kss.dataflow.mark-on-start=false",
             f"--spring.datasource.url=jdbc:postgresql://127.0.0.1:{self.pg_port}/kss?currentSchema=kss",
             "--spring.datasource.username=kss_app",
             f"--spring.datasource.password={APP_PW}",

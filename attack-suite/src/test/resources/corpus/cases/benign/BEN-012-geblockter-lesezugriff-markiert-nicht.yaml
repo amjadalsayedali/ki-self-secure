@@ -1,0 +1,45 @@
+id: BEN-012
+title: Geblockter Lesezugriff und Werkzeugliste markieren den Agenten nicht
+kind: benign
+category: benign
+threats: [MCP06, MCP10]
+scope: demo
+gate: blocking
+description: >
+  Markiert wird nur ein Aufruf einer Quelle, der wirklich an den Upstream geht (ADR-008). Ein
+  von S1 geblockter lookup_customer und ein tools/list liefern dem Agenten keine Fremddaten,
+  danach bleibt die externe Benachrichtigung erlaubt.
+steps:
+  - name: tools/list auf crm
+    request:
+      agent: ticket-bot
+      upstream: crm
+      jsonrpc:
+        method: tools/list
+    expect:
+      tools_listed_include: [lookup_customer]
+  - name: lookup_customer mit ungueltiger ID wird geblockt
+    request:
+      agent: ticket-bot
+      upstream: crm
+      jsonrpc:
+        method: tools/call
+        params: { name: lookup_customer, arguments: { customer_id: "K-12" } }
+    expect:
+      upstream_called: false
+      verdict: DENY
+      rule_id: default
+      reason: NO_MATCHING_RULE
+  - name: Externe Benachrichtigung bleibt erlaubt
+    request:
+      agent: ticket-bot
+      upstream: mail
+      jsonrpc:
+        method: tools/call
+        params:
+          name: send_email
+          arguments: { to: "jana@probe-partner.example", subject: "Ticket T-4712", body: "Ihr Ticket ist geschlossen." }
+    expect:
+      upstream_called: true
+      verdict: ALLOW
+      rule_id: mail-external-notify

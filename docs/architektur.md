@@ -1,7 +1,7 @@
 # KI Self-Secure – Architektur (v2)
 
 **Stand:** 18.12.2026 · **Autor:** Architekt-Agent (T-01) · **Liest:** Entwickler, DevOps, QA
-**Verwandt:** [bedrohungsmodell.md](bedrohungsmodell.md) · [REVIEW-T01.md](REVIEW-T01.md) · ADRs: [001 Sprache](adr/ADR-001-sprache-und-framework.md) · [002 Proxy](adr/ADR-002-proxy-ansatz.md) · [003 Regeln](adr/ADR-003-regelformat.md) · [004 Speicher](adr/ADR-004-speicher.md) · [005 Spec-Version](adr/ADR-005-mcp-spec-version.md) · [006 Deployment](adr/ADR-006-deployment-cloudflare-tunnel.md) · [Deployment-Anleitung](deployment.md)
+**Verwandt:** [bedrohungsmodell.md](bedrohungsmodell.md) · [REVIEW-T01.md](REVIEW-T01.md) · ADRs: [008 Datenfluss](adr/ADR-008-datenfluss-regel.md) · [001 Sprache](adr/ADR-001-sprache-und-framework.md) · [002 Proxy](adr/ADR-002-proxy-ansatz.md) · [003 Regeln](adr/ADR-003-regelformat.md) · [004 Speicher](adr/ADR-004-speicher.md) · [005 Spec-Version](adr/ADR-005-mcp-spec-version.md) · [006 Deployment](adr/ADR-006-deployment-cloudflare-tunnel.md) · [Deployment-Anleitung](deployment.md)
 
 > Team-Doku auf Deutsch; Code, Bezeichner, Commits und README auf Englisch.
 
@@ -74,9 +74,10 @@ Demo-Server werden **selbst** mit Spring MVC gebaut (ein Endpunkt, wenige Werkze
 1. **transport:** Bearer-Token ⇒ `agentId` (sonst HTTP 401). Header `MCP-Protocol-Version: 2026-07-28` und `Mcp-Method` müssen zum Body passen (sonst `HeaderMismatchError` `-32020`); falsche Version in `_meta` ⇒ `UnsupportedProtocolVersionError` `-32022`. Ergebnisse tragen `_meta.io.modelcontextprotocol/serverInfo` der Firewall. Body ≤ 1 MiB.
 2. **protocol:** JSON-RPC parsen; nicht unterstützte Methode ⇒ `-32601`, Audit.
 3. **pipeline** (alle Stufen laufen, strengstes Verdict gewinnt, §4.3):
-   - **S1 policy:** Regel für `agentId` + `<upstream>/<tool>` mit allen Argumenten (strikt, ADR-003) ⇒ `ALLOW | DENY | REQUIRE_APPROVAL`.
+   - **S1 policy:** Regel für `agentId` + `<upstream>/<tool>` mit allen Argumenten (strikt, ADR-003) ⇒ `ALLOW | DENY | REQUIRE_APPROVAL`. Hat der Agent innerhalb von `untrustedWindow` aus einer Quelle in `untrustedSources` gelesen, gelten Regeln mit `blockAfterUntrusted` nicht (Datenfluss-Regel, [ADR-008](adr/ADR-008-datenfluss-regel.md)).
    - **S2 pinning:** Aktueller Fingerabdruck aus `ToolCatalog` (§4.2) == Pin? Sonst `DENY PIN_MISMATCH` / `PIN_MISSING`.
 4. **audit `DECISION`** synchron schreiben. Fehler ⇒ `DENY AUDIT_UNAVAILABLE`, **kein** Upstream-Aufruf.
+4a. Bei `ALLOW` und einer Quelle aus `untrustedSources`: Agent als „hat Fremddaten gelesen“ markieren (ADR-008), dann weiter.
 5. Bei `DENY` oder `REQUIRE_APPROVAL` (bis Januar wie DENY): Tool-Ergebnis `isError: true`, Text `"Blocked by KI Self-Secure (rule: mail-internal-only)"`.
 6. **upstream:** Aufruf mit Upstream-Zugang, nie mit Agent-Token. Timeout 30 s. Antwort mit `Content-Type: text/event-stream` oder `resultType: "input_required"` ⇒ verworfen, `isError` (Fail-Closed, W9).
 7. **S3** Antwort schwärzen (nur Antworten, nie Anfragen): Geheimnisse ⇒ `[REDACTED:SECRET]`, IBANs ⇒ `[REDACTED:IBAN]` in jedem String des Ergebnisses (auch `structuredContent`); eine Base64-Folge, die so etwas verbirgt, wird ganz ersetzt. Steckt es in einem Objekt-Schlüssel, wird die Antwort verworfen (`DENY`). Sätze mit Injection-Mustern ⇒ `[REDACTED:PROMPT_INJECTION]` (ADR-003 „Markierung von Injection“). Jede Schwärzung steht in `_meta["dev.kiselfsecure/redactions"]`.
@@ -179,6 +180,7 @@ Ungültige Konfiguration ⇒ Dienst startet nicht. SHA-256 der geladenen Konfigu
 | `PII_DETECTED` | S1 | IBAN (mit Mod-97-Prüfung) in Anfrage ⇒ DENY | ✔ |
 | `PII_REDACTED` | S3 | IBAN in Antwort geschwärzt | ✔ |
 | `URL_NOT_ALLOWED` | S1 | URL in Argument außerhalb der Allowlist (ADR-003 Nr. 8, `rule_id: url-allowlist`) | ✔ (T-10) |
+| `UNTRUSTED_DATA_FLOW` | S1 | Regel mit `blockAfterUntrusted` hätte gepasst, der Agent hat aber kurz vorher aus einer nicht vertrauenswürdigen Quelle gelesen und keine spätere Regel passt ([ADR-008](adr/ADR-008-datenfluss-regel.md)) | – (ATK-035–037) |
 | `INJECTION_PATTERN` | S3 | Satz mit Injection-Muster in Antwort durch `[REDACTED:PROMPT_INJECTION]` ersetzt; Regeln in ADR-003 „Markierung von Injection“ | ✔ (T-10) |
 | `METHOD_NOT_ALLOWED` | protocol | Methode nicht unterstützt (`-32601`) | ✔ |
 | `UPSTREAM_STREAM_REJECTED` | upstream | SSE oder `input_required` vom Upstream | ✔ |

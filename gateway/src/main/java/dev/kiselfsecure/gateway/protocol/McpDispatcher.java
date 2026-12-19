@@ -12,6 +12,7 @@ import dev.kiselfsecure.gateway.pipeline.InspectionPipeline;
 import dev.kiselfsecure.gateway.pipeline.StageId;
 import dev.kiselfsecure.gateway.pipeline.Verdict;
 import dev.kiselfsecure.gateway.policy.PolicyEngine;
+import dev.kiselfsecure.gateway.policy.UntrustedInputTracker;
 import dev.kiselfsecure.gateway.support.Json;
 import dev.kiselfsecure.gateway.upstream.Upstream;
 import dev.kiselfsecure.gateway.upstream.UpstreamClient;
@@ -52,9 +53,11 @@ public class McpDispatcher {
     private final PolicyEngine policy;
     private final InspectionPipeline pipeline;
     private final AuditLog audit;
+    private final UntrustedInputTracker untrusted;
 
     public McpDispatcher(UpstreamRegistry upstreams, UpstreamClient client, ToolCatalog catalog, PinStore pins,
-                         PolicyEngine policy, InspectionPipeline pipeline, AuditLog audit) {
+                         PolicyEngine policy, InspectionPipeline pipeline, AuditLog audit,
+                         UntrustedInputTracker untrusted) {
         this.upstreams = upstreams;
         this.client = client;
         this.catalog = catalog;
@@ -62,6 +65,7 @@ public class McpDispatcher {
         this.policy = policy;
         this.pipeline = pipeline;
         this.audit = audit;
+        this.untrusted = untrusted;
     }
 
     /** @param header lookup by lower-case header name */
@@ -187,6 +191,8 @@ public class McpDispatcher {
             // REQUIRE_APPROVAL behaves like DENY until approvals exist (architektur.md §4.1 step 5).
             return toolError(req, JsonRpc.blockedMessage(decision.ruleId(), decision.reason()));
         }
+        // Mark before forwarding: from here on the agent may see what the source returns (ADR-008).
+        untrusted.recordForwarded(ctx);
 
         ObjectNode params = Json.object();
         params.put("name", tool);

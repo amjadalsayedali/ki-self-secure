@@ -3,6 +3,7 @@ package dev.kiselfsecure.gateway.corpus;
 import dev.kiselfsecure.gateway.GatewayApplication;
 import dev.kiselfsecure.gateway.pinning.PinStore;
 import dev.kiselfsecure.gateway.pinning.ToolCatalog;
+import dev.kiselfsecure.gateway.policy.UntrustedInputTracker;
 import dev.kiselfsecure.gateway.support.ConfigFiles;
 import dev.kiselfsecure.gateway.support.Json;
 import java.io.IOException;
@@ -121,6 +122,7 @@ public final class GatewayHarness implements AutoCloseable {
     public void resetState() {
         ctx.getBean(ToolCatalog.class).clear();
         ctx.getBean(PinStore.class).clearTrustOnFirstUse();
+        ctx.getBean(UntrustedInputTracker.class).clear();
         mocks.values().forEach(m -> m.reset(null));
     }
 
