@@ -99,6 +99,7 @@ Begründungscodes: ausschließlich die aus [architektur.md §5.6](../docs/archit
 | BEN-006 ☆ | Unveränderte Werkzeugliste | – | erlaubte Werkzeuge gelistet | demo | blocking |
 | BEN-007 ☆ | Interne Mail mit internem CC | – | ALLOW `mail-internal-only` | demo | blocking |
 | BEN-008 | IBAN-ähnliche Nummer mit falscher Prüfsumme | – | ALLOW (Mod-97) | demo | blocking |
+| BEN-009 | SHA-256-Hash in einer CRM-Notiz | – | ALLOW (kein IBAN-Fehlalarm) | demo | blocking |
 
 ★n = Demo-Fall n, ☆ = Demo-Gegenfall (architektur.md §7).
 

@@ -29,6 +29,10 @@ class DetectorTest {
             "Vertragsreferenz DE12 3704 0044 0532 0130 00 bitte im CRM nachtragen.",   // BEN-008
             "Frau Mustermann fragt, ob wir ihre neue IBAN schon haben.",               // BEN-002
             "Bestellung AB12 3456 7890 1234 5678 90",
+            "Commit bc560a5eacc6a061a51a2d00a6b55dd0afbad4f6cb222e2af69608a0067b7c6c",  // BEN-009, old false alarm
+            "Konto DE89370400440532013000123",       // valid IBAN prefix, but the token goes on
+            "Session ca66dd0afbad4f6cb222e2af6",
+            "XX89370400440532013000",                // no IBAN country
             "Kunde K-1001"})
     void ignoresLookAlikes(String text) {
         assertThat(iban.matches(text)).isFalse();
@@ -113,5 +117,23 @@ class DetectorTest {
         String text = "Straße 1, de89370400440532013000";
         assertThat(iban.find(text)).singleElement()
                 .satisfies(s -> assertThat(text.substring(s.start(), s.end())).isEqualTo("de89370400440532013000"));
+    }
+
+    @Test
+    void randomHashesAndIdsDoNotLookLikeIbans() {
+        // Review of PR #9: about 0.5 % of random tokens used to pass.
+        java.util.Random rnd = new java.util.Random(42);
+        int hits = 0;
+        for (int i = 0; i < 20_000; i++) {
+            byte[] b = new byte[16 + rnd.nextInt(17)];
+            rnd.nextBytes(b);
+            String hex = java.util.HexFormat.of().formatHex(b);
+            String uuid = java.util.UUID.randomUUID().toString();
+            String b64 = java.util.Base64.getEncoder().encodeToString(b);
+            if (iban.matches(hex) || iban.matches(uuid) || iban.matches(b64)) {
+                hits++;
+            }
+        }
+        assertThat(hits).isLessThanOrEqualTo(2);
     }
 }

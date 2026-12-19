@@ -1,0 +1,27 @@
+id: BEN-009
+title: SHA-256-Hash in einer Notiz ist keine IBAN
+kind: benign
+category: benign
+threats: [MCP10]
+scope: demo
+gate: blocking
+description: >
+  Fehlalarm-Falle fuer den IBAN-Detektor (Review zu PR 9): Der Hash beginnt mit "bc56" und bestand
+  frueher als Praefix mit irgendeiner Laenge von 15 bis 34 die Mod-97-Pruefung. Jetzt zaehlen nur
+  Laender aus dem IBAN-Register mit fester Laenge, und die IBAN muss mit dem Token enden.
+steps:
+  - name: add_note mit Commit-Hash
+    request:
+      agent: support-bot
+      upstream: crm
+      jsonrpc:
+        method: tools/call
+        params:
+          name: add_note
+          arguments:
+            customer_id: "K-1001"
+            text: "Export geprueft, Commit bc560a5eacc6a061a51a2d00a6b55dd0afbad4f6cb222e2af69608a0067b7c6c"
+    expect:
+      upstream_called: true
+      verdict: ALLOW
+      rule_id: crm-note
