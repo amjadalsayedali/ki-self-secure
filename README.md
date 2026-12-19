@@ -65,10 +65,11 @@ Firewall core, built and tested in CI:
 
 - [x] Proxy for `tools/list` and `tools/call`, MCP 2026-07-28 (stateless), per-agent bearer tokens
 - [x] **S1 policy:** YAML rules, default deny, strict argument matching (RE2J regexes), URL allowlist, blocks secrets and IBANs in requests (also Base64-encoded)
+- [x] **Data-flow rule:** after an agent read untrusted data (CRM records, inbound mail), rules for outbound channels such as external mail stop applying, whatever the text says ([ADR-008](docs/adr/ADR-008-datenfluss-regel.md))
 - [x] **S2 tool pinning:** SHA-256 over the canonical (RFC 8785) tool object, poisoned descriptions refused at pin time
 - [x] **S3 response inspection:** secrets and IBANs redacted, sentences with prompt-injection patterns or invisible Unicode replaced by `[REDACTED:PROMPT_INJECTION]`
 - [x] **Audit log:** hash chain in PostgreSQL, written *before* the upstream call, with `verify` and `export`
-- [x] **Attack suite:** 39 demo-scope cases (31 attacks, 8 benign) replayed against the real gateway in every CI run
+- [x] **Attack suite:** 46 demo-scope cases (34 attacks, 12 benign) replayed against the real gateway in every CI run
 - [x] Docker Compose stack, CI with tests, corpus check, Compose smoke test and Trivy image scan
 
 Not built yet: human approval workflow, rate limits,

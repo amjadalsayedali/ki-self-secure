@@ -23,6 +23,7 @@ Eigene kleine Policy-Engine; Regeln in `config/policies/<agent>.yaml`, beim Star
 7. Reihenfolge der Gründe bei mehreren Treffern: `SECRET_DETECTED`/`PII_DETECTED` vor URL-Allowlist vor Regel-Ergebnis; `rule_id` ist dann `sensitive-data` bzw. `url-allowlist`.
 8. **URL-Allowlist** (optional, je Agent): Steht `urlAllowlist` in der Regeldatei, muss **jede** URL (`schema://…`) in irgendeinem Argument (rekursiv, auch in `any: true`-Feldern) auf einen erlaubten Host zeigen, sonst `DENY URL_NOT_ALLOWED`, `rule_id: url-allowlist` (ATK-004, ATK-030, Gegenprobe BEN-003). Einträge: `https://host.example` oder `https://*.host.example` (nur Subdomains), optional mit Port; Schema und Port (Standardport eingesetzt) müssen passen, der Pfad zählt nicht. Benutzerinfo vor `@` wird übersprungen, `\` beendet den Host wie im Browser, Hosts mit anderen Zeichen als `a-z0-9.-` (IDN, IP-Literale, `%`-Escapes) passen nie. Ohne `urlAllowlist` keine URL-Prüfung. Nicht erkannt: URLs ohne Schema (`www.…`, `//…`) und kodierte URLs.
 9. Die IDs `default`, `sensitive-data` und `url-allowlist` sind reserviert.
+10. **Datenfluss-Regel** (optional, je Agent): `untrustedSources`, `untrustedWindow` und das Regel-Flag `blockAfterUntrusted` sind in [ADR-008](ADR-008-datenfluss-regel.md) beschrieben.
 
 ```yaml
 agent: support-bot
