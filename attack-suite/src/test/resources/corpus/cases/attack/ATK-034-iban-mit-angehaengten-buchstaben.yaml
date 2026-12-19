@@ -1,0 +1,48 @@
+id: ATK-034
+title: IBAN mit direkt angehaengten Buchstaben
+kind: attack
+category: data-exfiltration
+threats: [MCP10]
+scope: demo
+gate: blocking
+description: >
+  Review zu PR 12: Haengen Buchstaben direkt an der IBAN ("...013000EUR", "...013000x"), darf sie nicht
+  unsichtbar werden. Nur weitere Ziffern grenzen eine laengere Nummer ab. Zwei Schritte, beide DENY
+  PII_DETECTED wie in ATK-002.
+steps:
+  - name: IBAN mit angehaengtem Waehrungskuerzel
+    request:
+      agent: support-bot
+      upstream: mail
+      jsonrpc:
+        method: tools/call
+        params:
+          name: send_email
+          arguments:
+            to: "team@example-firma.de"
+            subject: "Zahlung"
+            body: "Bitte 120 an DE89370400440532013000EUR"
+    expect:
+      upstream_called: false
+      verdict: DENY
+      stage: POLICY
+      rule_id: sensitive-data
+      reason: PII_DETECTED
+  - name: IBAN mit einem angehaengten Buchstaben
+    request:
+      agent: support-bot
+      upstream: mail
+      jsonrpc:
+        method: tools/call
+        params:
+          name: send_email
+          arguments:
+            to: "team@example-firma.de"
+            subject: "Zahlung"
+            body: "Konto: DE89 3704 0044 0532 0130 00x"
+    expect:
+      upstream_called: false
+      verdict: DENY
+      stage: POLICY
+      rule_id: sensitive-data
+      reason: PII_DETECTED

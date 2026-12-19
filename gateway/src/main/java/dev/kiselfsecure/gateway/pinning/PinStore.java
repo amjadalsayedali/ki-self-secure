@@ -4,6 +4,7 @@ import dev.kiselfsecure.gateway.support.ConfigFiles;
 import dev.kiselfsecure.gateway.support.InvalidConfigException;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.annotation.Value;
@@ -35,7 +36,8 @@ public class PinStore {
         }
     }
 
-    PinStore(Map<String, String> pins, ToolDescriptionScanner scanner, boolean trustOnFirstUse) {
+    /** Pins as given (tests and tools); keys are {@code <upstream>/<tool>}. */
+    public PinStore(Map<String, String> pins, ToolDescriptionScanner scanner, boolean trustOnFirstUse) {
         this.pins = Map.copyOf(pins);
         this.scanner = scanner;
         this.trustOnFirstUse = trustOnFirstUse;
@@ -62,6 +64,13 @@ public class PinStore {
     public boolean isPinned(String upstream, String tool) {
         String key = upstream + "/" + tool;
         return pins.containsKey(key) || firstUse.containsKey(key);
+    }
+
+    /** Tool names of all pins in {@code pins.yaml}, the part after {@code <upstream>/}. */
+    public Set<String> pinnedToolNames() {
+        Set<String> names = new HashSet<>();
+        pins.keySet().forEach(k -> names.add(k.substring(k.indexOf('/') + 1)));
+        return names;
     }
 
     /** Test support: forget pins learned by trust on first use. */
