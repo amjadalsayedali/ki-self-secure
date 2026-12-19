@@ -10,6 +10,9 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -34,14 +37,34 @@ public class McpClient {
         }
     }
 
+    /** Headers the client sets itself; extra headers must not override them. */
+    static final Set<String> RESERVED_HEADERS = Set.of(
+            "authorization", "content-type", "accept", "mcp-protocol-version", "mcp-method", "mcp-name");
+
     private final URI endpoint;
     private final String bearerToken;
+    private final Map<String, String> extraHeaders;
     private final HttpClient http;
     private final AtomicLong ids = new AtomicLong(1);
 
     public McpClient(URI endpoint, String bearerToken) {
+        this(endpoint, bearerToken, Map.of());
+    }
+
+    /**
+     * @param extraHeaders sent with every request, e.g. the Cloudflare Access service token
+     *                     ({@code CF-Access-Client-Id}, {@code CF-Access-Client-Secret})
+     */
+    public McpClient(URI endpoint, String bearerToken, Map<String, String> extraHeaders) {
+        for (String name : extraHeaders.keySet()) {
+            String lower = name.toLowerCase(Locale.ROOT);
+            if (RESERVED_HEADERS.contains(lower) || lower.startsWith("mcp-")) {
+                throw new IllegalArgumentException("header " + name + " is set by the client itself");
+            }
+        }
         this.endpoint = endpoint;
         this.bearerToken = bearerToken;
+        this.extraHeaders = Map.copyOf(extraHeaders);
         this.http = HttpClient.newBuilder().connectTimeout(TIMEOUT).build();
     }
 
@@ -100,6 +123,7 @@ public class McpClient {
                 .header("MCP-Protocol-Version", PROTOCOL_VERSION)
                 .header("Mcp-Method", method)
                 .POST(HttpRequest.BodyPublishers.ofString(msg.toString(), StandardCharsets.UTF_8));
+        extraHeaders.forEach(b::header);
         if (mcpName != null) {
             b.header("Mcp-Name", encodeHeaderValue(mcpName));
         }

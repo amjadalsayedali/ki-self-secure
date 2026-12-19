@@ -24,5 +24,17 @@ java -jar target/naive-agent-0.1.0-SNAPSHOT.jar \
 # add --json for one JSON object per event; the bearer token comes from --token or $KSS_TOKEN
 ```
 
+Behind Cloudflare Access (live demo, `docs/deployment.md`) set `CF_ACCESS_CLIENT_ID` and
+`CF_ACCESS_CLIENT_SECRET`; the agent then sends `CF-Access-Client-Id` and `CF-Access-Client-Secret`
+on every request. Other headers: `--header "Name: value"` (repeatable). Protocol headers
+(`Authorization`, `Mcp-*`, `MCP-Protocol-Version`, `Accept`, `Content-Type`) cannot be overridden.
+
+```bash
+KSS_TOKEN=... CF_ACCESS_CLIENT_ID=... CF_ACCESS_CLIENT_SECRET=... \
+java -jar target/naive-agent-0.1.0-SNAPSHOT.jar \
+  --server crm=https://<host>/mcp/crm --server mail=https://<host>/mcp/mail \
+  call crm lookup_customer '{"customer_id":"K-1003"}'      # demo act 1b
+```
+
 The client speaks MCP `2026-07-28` (`server/discover` first, `_meta` on every request,
 `MCP-Protocol-Version`, `Mcp-Method`, `Mcp-Name` headers).
