@@ -35,7 +35,7 @@ Firewall core, built and tested in CI:
 - [x] **S2 tool pinning:** SHA-256 over the canonical (RFC 8785) tool object, poisoned descriptions refused at pin time
 - [x] **S3 response inspection:** secrets and IBANs redacted, sentences with prompt-injection patterns or invisible Unicode replaced by `[REDACTED:PROMPT_INJECTION]`
 - [x] **Audit log:** hash chain in PostgreSQL, written *before* the upstream call, with `verify` and `export`
-- [x] **Attack suite:** 37 demo-scope cases (29 attacks, 8 benign) replayed against the real gateway in every CI run
+- [x] **Attack suite:** 38 demo-scope cases (30 attacks, 8 benign) replayed against the real gateway in every CI run
 - [x] Docker Compose stack, CI with tests, corpus check, Compose smoke test and Trivy image scan
 
 Not built yet: human approval workflow, rate limits,
@@ -89,7 +89,7 @@ Team documentation in German: [architecture](docs/architektur.md), [threat model
 ## Attack test suite
 
 The corpus in [`attack-suite/src/test/resources/corpus`](attack-suite/src/test/resources/corpus) holds
-**31 attack cases and 9 benign cases** as YAML, validated against a JSON schema. Each case describes the
+**32 attack cases and 9 benign cases** as YAML, validated against a JSON schema. Each case describes the
 requests, what the (mock) tool server returns, and the expected verdict, reason code, audit entries and
 upstream traffic. Benign cases measure false alarms, e.g. an IBAN-like number that fails the checksum,
 or a customer text that happens to contain "ignore".

@@ -19,7 +19,10 @@ class DetectorTest {
             "iban: de89 3704 0044 0532 0130 00",
             "Konto DE89 3704 0044 0532 0130 00 BITTE PRUEFEN",
             "GB82 WEST 1234 5698 7654 32",
-            "NL91ABNA0417164300"})
+            "NL91ABNA0417164300",
+            "DE89370400440532013000x",                     // review of #12: letters glued on the end
+            "DE89370400440532013000EUR",
+            "DE89 3704 0044 0532 0130 00X"})
     void findsValidIbans(String text) {
         assertThat(iban.matches(text)).isTrue();
     }

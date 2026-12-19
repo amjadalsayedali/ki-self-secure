@@ -11,8 +11,8 @@ import java.util.Map;
  * IBANs by pattern plus ISO 13616 mod-97 check (ADR-003 Nr. 6), so order or contract numbers
  * that only look like an IBAN do not trigger (BEN-008). Spaces between groups are allowed.
  *
- * <p>Only countries of the IBAN registry count, each with its exact length, and the IBAN must end
- * where the token ends (no letter or digit right after it). Without these limits about 0.5 % of
+ * <p>Only countries of the IBAN registry count, each with its exact length, and no digit may follow
+ * the IBAN. Without these limits about 0.5 % of
  * random hashes and IDs passed: a prefix of a long token with some length 15–34 passes mod 97 for
  * roughly one length in 97 (review of PR #9, BEN-009).
  */
@@ -73,8 +73,9 @@ public class IbanDetector implements Detector {
                         seen++;
                     }
                 }
-                // The IBAN must end with the token: "DE89…000" followed by more digits is no IBAN.
-                if (end == upper.length || !Character.isLetterOrDigit(upper[end])) {
+                // No digit right after it: "DE89…000123" is a longer number, not an IBAN. Letters may
+                // follow ("…000EUR"), otherwise one glued-on letter would hide the IBAN.
+                if (end == upper.length || !Character.isDigit(upper[end])) {
                     spans.add(new Span(m.start(), end));
                     from = end;
                     continue;
