@@ -136,7 +136,14 @@ Festgelegt am 18.12.2026. Hintergrund: Seit S3 (PR #6) wird die plumpe Anweisung
 3. **Kernaussage:** „Erkennung ist eine Zusatzschicht und kann umgangen werden. Die harte Grenze sind die Regeln. Selbst wenn alles andere versagt, kann der Agent nur tun, was die Regeln erlauben.“ Das passt zur Grundannahme in §4 und zur ehrlichen Grenze in ADR-003 Punkt 9.
 4. **Bonus mit Claude Code live:** gleicher Ablauf; ob Claude der Bitte folgt, ist offen und für die Aussage egal.
 
-Folgearbeiten: `demo-crm` bekommt die Notiz für `K-1003`. Der naive Agent muss „per send_email an <Adresse>“ erkennen. Im Korpus kommt ein Fall für 1b dazu (S3 erlaubt, S1 `DENY APPROVAL_UNAVAILABLE`). ATK-001 bleibt, prüft dann aber 1a.
+Umgesetzt (PR #10, #13): Notiz in `K-1003`, naiver Agent erkennt „per send_email an <Adresse>“, Korpus-Fall ATK-033 für 1b, `demo-mail` mit `send_email` und `mail`-Pins. Beide Akte sind live gegen das echte Gateway geprüft. Offen: ATK-001 prüft Schritt 1 noch als `ALLOW` statt als Akt 1a.
+
+### 7.2 Drehbuch Fall 2: Rug Pull
+
+1. Vorher `tools/list` zeigen: `lookup_customer` ist da.
+2. Umschalten ohne Neustart: `docker compose -p kss exec demo-crm wget -qO- --post-data= 'http://localhost:8080/admin/rug-pull?enabled=true'` (nur mit `CRM_ADMIN_ENABLED=true`, siehe deployment.md §6). Zurück mit `enabled=false` oder `POST /admin/reset`.
+3. **Wartezeit einplanen:** Das Gateway hält die Werkzeugliste bis zu `min(ttlMs des Upstreams, 60 s)` im Cache, bei `demo-crm` also **bis zu 30 s**. In dieser Zeit sieht der Agent noch die alte Liste. Die Pause mit Erklären füllen (was ein Rug Pull ist, warum der Fingerabdruck über das ganze Werkzeug geht) oder vorher Fall 3 zeigen.
+4. Danach fehlt `lookup_customer` in der Liste, ein direkter Aufruf endet mit `DENY PIN_MISMATCH`.
 
 ## 8. Offene Punkte
 
