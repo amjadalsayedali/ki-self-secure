@@ -1,6 +1,7 @@
 package dev.kiselfsecure.gateway;
 
 import dev.kiselfsecure.gateway.audit.AuditExporter;
+import dev.kiselfsecure.gateway.audit.AuditSigner;
 import dev.kiselfsecure.gateway.audit.AuditVerifier;
 import dev.kiselfsecure.gateway.pinning.PinSnapshot;
 import java.io.PrintStream;
@@ -9,18 +10,23 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.ExitCodeGenerator;
 import org.springframework.stereotype.Component;
 
-/** Operator commands: {@code audit verify}, {@code audit export}, {@code pin snapshot <upstream>}. */
+/**
+ * Operator commands: {@code audit verify}, {@code audit export}, {@code audit public-key},
+ * {@code pin snapshot <upstream>}.
+ */
 @Component
 public class GatewayCommands implements CommandLineRunner, ExitCodeGenerator {
 
     private final AuditVerifier verifier;
     private final AuditExporter exporter;
+    private final AuditSigner signer;
     private final PinSnapshot snapshot;
     private int exitCode;
 
-    public GatewayCommands(AuditVerifier verifier, AuditExporter exporter, PinSnapshot snapshot) {
+    public GatewayCommands(AuditVerifier verifier, AuditExporter exporter, AuditSigner signer, PinSnapshot snapshot) {
         this.verifier = verifier;
         this.exporter = exporter;
+        this.signer = signer;
         this.snapshot = snapshot;
     }
 
@@ -45,7 +51,21 @@ public class GatewayCommands implements CommandLineRunner, ExitCodeGenerator {
                 r.warnings().forEach(w -> out.println("WARN  " + w));
                 out.printf("%s: %d entries, head seq %d, head hash %s%n", r.ok() ? "OK" : "FAILED",
                         r.entries(), r.headSeq(), r.headHash());
+                if (!signer.trustedKeys().isEmpty()) {
+                    out.printf("signed: %d valid checkpoints, signed through seq %d, %d entries after that, keys %s%n",
+                            r.checkpoints(), r.signedThroughSeq(), r.headSeq() - r.signedThroughSeq(),
+                            String.join(", ", signer.trustedKeys().keySet()));
+                }
                 return r.ok() ? 0 : 1;
+            }
+            case "audit public-key" -> {
+                if (!signer.enabled()) {
+                    err.println("no audit signing key configured (kss.audit.signing.*, docs/adr/ADR-009)");
+                    return 1;
+                }
+                out.println("# key id " + signer.keyId());
+                out.print(AuditSigner.publicKeyPem(signer.publicKey()));
+                return 0;
             }
             case "audit export" -> {
                 exporter.export(out);
@@ -60,7 +80,7 @@ public class GatewayCommands implements CommandLineRunner, ExitCodeGenerator {
             }
             default -> {
                 err.println("unknown command: " + String.join(" ", args)
-                        + " (audit verify | audit export | pin snapshot <upstream>)");
+                        + " (audit verify | audit export | audit public-key | pin snapshot <upstream>)");
                 return 64;
             }
         }

@@ -7,7 +7,13 @@ import java.nio.ByteBuffer;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.HexFormat;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -16,37 +22,99 @@ import tools.jackson.databind.node.ObjectNode;
  * Appends to the hash chain (ADR-004): {@code entry_hash = SHA-256(prev_hash || canonical)}, where
  * {@code canonical} is the RFC 8785 JSON of all fields including seq and the timestamp, truncated to
  * microseconds before hashing so the database round trip does not change it.
+ *
+ * <p>With a signing key (ADR-009) it appends a signed {@code CHECKPOINT} entry after every
+ * {@code kss.audit.checkpoint-every} entries and once after each start. A checkpoint signs the hash of
+ * the entry before it, so every earlier entry is covered by a signature the database cannot forge.
  */
 @Component
 public class AuditLog {
 
     public static final byte[] GENESIS = new byte[32];
 
+    public static final int DEFAULT_CHECKPOINT_EVERY = 100;
+
+    private static final Logger log = LoggerFactory.getLogger(AuditLog.class);
+
     private final AuditStore store;
     private final Clock clock;
+    private final AuditSigner signer;
+    private final int checkpointEvery;
+    private final AtomicInteger sinceCheckpoint = new AtomicInteger();
 
     @Autowired
+    public AuditLog(AuditStore store, AuditSigner signer,
+                    @Value("${kss.audit.checkpoint-every:" + DEFAULT_CHECKPOINT_EVERY + "}") int checkpointEvery) {
+        this(store, Clock.systemUTC(), signer, checkpointEvery);
+    }
+
     public AuditLog(AuditStore store) {
         this(store, Clock.systemUTC());
     }
 
     public AuditLog(AuditStore store, Clock clock) {
-        this.store = store;
-        this.clock = clock;
+        this(store, clock, AuditSigner.disabled(), DEFAULT_CHECKPOINT_EVERY);
     }
 
-    /** Synchronous. Throws if the entry could not be stored: callers fail closed. */
+    public AuditLog(AuditStore store, Clock clock, AuditSigner signer, int checkpointEvery) {
+        if (checkpointEvery < 1) {
+            throw new IllegalArgumentException("kss.audit.checkpoint-every must be at least 1");
+        }
+        this.store = store;
+        this.clock = clock;
+        this.signer = signer;
+        this.checkpointEvery = checkpointEvery;
+    }
+
+    /**
+     * Synchronous. Throws if the entry could not be stored: callers fail closed. A failed checkpoint
+     * after a stored entry is only logged, because the entry itself is safe and verify reports the gap.
+     */
     public AuditEntry append(AuditRecord r) {
         String argsJson = r.argsSummary() != null ? r.argsSummary().toString() : null;
-        return store.append(head -> {
-            long seq = head.map(h -> h.seq() + 1).orElse(1L);
-            byte[] prev = head.map(AuditEntry::entryHash).orElse(GENESIS);
-            Instant ts = clock.instant().truncatedTo(ChronoUnit.MICROS);
-            byte[] canonical = Canonical.bytes(canonicalNode(seq, ts, r));
-            byte[] hash = Canonical.sha256(ByteBuffer.allocate(prev.length + canonical.length).put(prev).put(canonical).array());
-            return new AuditEntry(seq, r.kind().name(), r.requestId(), ts, r.agentId(), r.upstream(), r.method(),
-                    r.toolName(), r.verdict(), r.stage(), r.ruleId(), r.reason(), r.traceId(), canonical, prev, hash);
-        }, argsJson);
+        AuditEntry e = store.append(head -> build(head, r), argsJson);
+        if (signer.enabled() && sinceCheckpoint.incrementAndGet() >= checkpointEvery) {
+            try {
+                checkpoint();
+            } catch (RuntimeException ex) {
+                log.warn("audit checkpoint after seq {} failed: {}", e.seq(), ex.toString());
+            }
+        }
+        return e;
+    }
+
+    /** Appends a signed CHECKPOINT over the current head. Empty if signing is off or the log is empty. */
+    public Optional<AuditEntry> checkpoint() {
+        if (!signer.enabled()) {
+            return Optional.empty();
+        }
+        sinceCheckpoint.set(0);
+        // The lock is held while the head is read, so the signed hash is the one this entry links to.
+        return Optional.of(store.append(head -> {
+            AuditEntry h = head.orElseThrow(() -> new IllegalStateException("nothing to sign"));
+            String keyId = signer.keyId();
+            var signed = Checkpoints.sign(signer,
+                    Checkpoints.checkpointStatement(h.seq(), HexFormat.of().formatHex(h.entryHash()), keyId));
+            return build(head, AuditRecord.of(AuditRecord.Kind.CHECKPOINT).detail(signed).build());
+        }, null));
+    }
+
+    public AuditSigner signer() {
+        return signer;
+    }
+
+    public int checkpointEvery() {
+        return checkpointEvery;
+    }
+
+    private AuditEntry build(Optional<AuditEntry> head, AuditRecord r) {
+        long seq = head.map(h -> h.seq() + 1).orElse(1L);
+        byte[] prev = head.map(AuditEntry::entryHash).orElse(GENESIS);
+        Instant ts = clock.instant().truncatedTo(ChronoUnit.MICROS);
+        byte[] canonical = Canonical.bytes(canonicalNode(seq, ts, r));
+        byte[] hash = Canonical.sha256(ByteBuffer.allocate(prev.length + canonical.length).put(prev).put(canonical).array());
+        return new AuditEntry(seq, r.kind().name(), r.requestId(), ts, r.agentId(), r.upstream(), r.method(),
+                r.toolName(), r.verdict(), r.stage(), r.ruleId(), r.reason(), r.traceId(), canonical, prev, hash);
     }
 
     static ObjectNode canonicalNode(long seq, Instant ts, AuditRecord r) {

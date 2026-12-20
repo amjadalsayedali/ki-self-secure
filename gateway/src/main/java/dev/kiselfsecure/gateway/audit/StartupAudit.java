@@ -27,6 +27,11 @@ public class StartupAudit {
         detail.put("configSha256", config.sha256());
         detail.put("configDir", config.dir().toString());
         // Throws if the database is unavailable: the gateway does not run without its audit log.
+        if (audit.signer().enabled()) {
+            detail.put("auditKeyId", audit.signer().keyId());
+        }
         audit.append(AuditRecord.of(AuditRecord.Kind.CONFIG_LOADED).detail(detail).build());
+        // Signs what the previous run left unsigned (ADR-009); a no-op without a key.
+        audit.checkpoint();
     }
 }
