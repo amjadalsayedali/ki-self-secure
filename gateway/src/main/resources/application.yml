@@ -41,3 +41,14 @@ kss:
   pinning:
     # Only profile dev may set this to true (ADR-003); the gateway refuses to start with prod + true.
     trust-on-first-use: false
+  audit:
+    # Signed CHECKPOINT after this many entries and once after each start (ADR-009).
+    checkpoint-every: 100
+    signing:
+      # Ed25519 PEM files from "openssl genpkey -algorithm ed25519"; empty = signing off.
+      private-key-file: ""
+      public-key-file: ""
+      # Older public keys that stay valid for verify after a key change (comma-separated paths).
+      trusted-public-key-files: ""
+      # true in production (docker-compose.prod.yml): refuse to start without a key.
+      required: false
