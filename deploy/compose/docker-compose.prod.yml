@@ -3,7 +3,7 @@
 # Normally started by deploy/server/kss-deploy.sh. By hand:
 #   docker compose -p kss -f docker-compose.yml -f docker-compose.prod.yml \
 #     --env-file /srv/kss/.env up -d --build --wait
-# Required in the env file: TUNNEL_TOKEN, KSS_AGENTS_FILE and the passwords from .env.example.
+# Required in the env file: TUNNEL_TOKEN, KSS_AGENTS_FILE, KSS_AUDIT_KEY_DIR and the passwords from .env.example.
 
 x-logging: &logging
   logging:
@@ -22,9 +22,16 @@ services:
     mem_limit: 768m
     environment:
       SPRING_PROFILES_ACTIVE: prod
+      # Signed audit checkpoints and exports (ADR-009). Without the key the gateway does not start.
+      KSS_AUDIT_SIGNING_REQUIRED: "true"
+      KSS_AUDIT_SIGNING_PRIVATE_KEY_FILE: /run/kss-keys/audit-signing.pem
+      KSS_AUDIT_SIGNING_PUBLIC_KEY_FILE: /run/kss-keys/audit-signing.pub.pem
     volumes:
       # Server-specific agent list (token hashes only), kept outside the git checkout.
       - ${KSS_AGENTS_FILE:?set in .env}:/app/config/agents.yaml:ro
+      # Audit signing key, mounted file by file from a 700 directory (docs/deployment.md §3.5a).
+      - ${KSS_AUDIT_KEY_DIR:?set in .env}/audit-signing.pem:/run/kss-keys/audit-signing.pem:ro
+      - ${KSS_AUDIT_KEY_DIR:?set in .env}/audit-signing.pub.pem:/run/kss-keys/audit-signing.pub.pem:ro
 
   demo-crm:
     <<: *logging

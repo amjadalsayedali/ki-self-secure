@@ -14,7 +14,7 @@ public record AuditRecord(Kind kind, String requestId, String agentId, String up
                           List<Decision> reasons, ObjectNode argsSummary, String argsSha256,
                           String traceId, ObjectNode detail) {
 
-    public enum Kind { DECISION, RESULT, CONFIG_LOADED, PROTOCOL }
+    public enum Kind { DECISION, RESULT, CONFIG_LOADED, PROTOCOL, CHECKPOINT }
 
     public static Builder of(Kind kind) {
         return new Builder(kind);

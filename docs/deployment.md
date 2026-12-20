@@ -1,6 +1,6 @@
 # Deployment: Live-Demo über Cloudflare Tunnel
 
-**Stand:** 18.12.2026 · **Rolle:** DevOps · **Grundlage:** [ADR-006](adr/ADR-006-deployment-cloudflare-tunnel.md), [architektur.md §6](architektur.md)
+**Stand:** 20.12.2026 · **Rolle:** DevOps · **Grundlage:** [ADR-006](adr/ADR-006-deployment-cloudflare-tunnel.md), [architektur.md §6](architektur.md)
 
 Diese Anleitung ist für Amjad: Sie beschreibt alles, was **du selbst** in Cloudflare, auf dem Server und in GitHub tun musst. Kein Schritt verlangt, dass du ein Passwort oder Token in einen Chat oder ein Ticket kopierst. Geheimnisse gehen nur an drei Orte: in `/srv/kss/.env` auf dem Server, in GitHub-Secrets und in deinen Passwortmanager.
 
@@ -53,7 +53,12 @@ Dateien im Repo:
 
 Die Menünamen ändern sich bei Cloudflare gelegentlich. Wenn ein Menü anders heißt, such im Dashboard nach dem fettgedruckten Begriff.
 
-### 2.1 Domain zu Cloudflare (bis 22.12., ADR-006)
+### 2.1 Domain zu Cloudflare (bis 22.12., ADR-006) — erledigt
+**Stand 20.12.2026:** erledigt. Die Domain bleibt beim bisherigen Registrar (kein Umzug); dort sind nur
+die Nameserver auf Cloudflare umgestellt. Eine öffentliche DNS-Abfrage zeigt `dee.ns.cloudflare.com` und
+`doug.ns.cloudflare.com`, und `kss.amjadalsayedali.de` zeigt schon auf Cloudflare-Adressen. Ein
+Registrar-Umzug zu Cloudflare ist für den Tunnel nicht nötig. Die Schritte unten bleiben als Referenz.
+
 1. Im Cloudflare-Dashboard **Add a domain** → `amjadalsayedali.de` → **Free**-Plan.
 2. Cloudflare liest die bestehenden DNS-Einträge ein. **Vergleiche sie mit denen beim bisherigen Anbieter**, vor allem `MX`, `TXT` (SPF/DKIM) und die Website. Fehlt etwas, kommt danach keine Mail mehr an.
 3. Beim Domain-Registrar die beiden angezeigten Cloudflare-**Nameserver** eintragen. DNSSEC beim Registrar vorher ausschalten, falls aktiv.
@@ -145,6 +150,7 @@ sudo -iu deploy bash -c 'umask 077; {
   echo "KSS_DB_OWNER_PASSWORD=$(openssl rand -hex 24)"
   echo "KSS_DB_APP_PASSWORD=$(openssl rand -hex 24)"
   echo "KSS_AGENTS_FILE=/srv/kss/agents.yaml"
+  echo "KSS_AUDIT_KEY_DIR=/srv/kss/keys"
   echo "TUNNEL_TOKEN="
 } > /srv/kss/.env'
 sudo -u deploy nano /srv/kss/.env          # Tunnel-Token aus 2.5 hinter TUNNEL_TOKEN= einfügen
@@ -166,6 +172,26 @@ sudo chmod 644 /srv/kss/agents.yaml        # der Gateway-Container liest sie als
 unset token
 ```
 `support-bot` passt zu `config/policies/support-bot.yaml`. Weitere Agents bekommen eigene Zeilen und eigene Policy-Dateien.
+
+### 3.5a Signierschlüssel für das Audit-Log (ADR-009)
+Das Gateway signiert die Audit-Kette mit Ed25519 und startet in Produktion ohne Schlüssel nicht.
+Der private Schlüssel bleibt auf dem Server und in deinem Backup, nie im Repo oder in der Datenbank.
+```bash
+sudo install -d -o deploy -g deploy -m 700 /srv/kss/keys
+sudo -iu deploy bash -c 'cd /srv/kss/keys && umask 077 \
+  && openssl genpkey -algorithm ed25519 -out audit-signing.pem \
+  && openssl pkey -in audit-signing.pem -pubout -out audit-signing.pub.pem \
+  && chmod 444 audit-signing.pem audit-signing.pub.pem'
+```
+- `444` ist Absicht: Der Container läuft als eigener Benutzer und muss die Datei lesen. Auf dem Host
+  schützt das Verzeichnis (`700`, nur `deploy` und root) den Schlüssel; Docker legt die Dateien einzeln
+  und schreibgeschützt in den Container.
+- **Backup:** `audit-signing.pem` verschlüsselt in den Passwortmanager (als Dateianhang). Geht er
+  verloren, erzeugst du einen neuen; alte Prüfpunkte bleiben mit dem alten öffentlichen Schlüssel prüfbar.
+- Nach dem ersten Start (3.9) die **Schlüssel-ID** anzeigen und veröffentlichen (README, Website):
+  ```bash
+  sudo -iu deploy docker compose -p kss exec -T gateway java -jar /app/app.jar audit public-key
+  ```
 
 ### 3.6 Deploy-Skript und sshd
 ```bash
@@ -250,6 +276,18 @@ claude mcp add --transport http crm https://kss.amjadalsayedali.de/mcp/crm \
 
 ---
 
+### Audit-Nachweis prüfen (ADR-009)
+```bash
+sudo -iu deploy docker compose -p kss exec -T gateway java -jar /app/app.jar audit verify
+sudo -iu deploy docker compose -p kss exec -T gateway java -jar /app/app.jar audit export > audit-$(date +%F).jsonl
+python3 scripts/verify_audit_export.py audit-$(date +%F).jsonl --public-key /srv/kss/keys/audit-signing.pub.pem
+```
+`verify` meldet `signed: N valid checkpoints`. Den Export kann jeder ohne Gateway prüfen, der die
+öffentliche Schlüssel-ID kennt (`--key-id ed25519:…`). Exporte regelmäßig außer Haus ablegen: Das deckt
+auch das Ende nach dem letzten Prüfpunkt ab.
+
+---
+
 ## 6. Betrieb
 
 | Aufgabe | Befehl / Ort |
@@ -258,6 +296,7 @@ claude mcp add --transport http crm https://kss.amjadalsayedali.de/mcp/crm \
 | Logs | `sudo -iu deploy docker compose -p kss logs -f gateway cloudflared` |
 | Rollback | `sudo -iu deploy kss-deploy <älterer Commit auf main>`, oder Actions → Deploy auf einem älteren Lauf erneut starten |
 | Deploy-Historie | `/srv/kss/deploy.log` |
+| Audit-Signierschlüssel wechseln | alten öffentlichen Schlüssel als `audit-signing-<datum>.pub.pem` aufheben, neues Paar wie in 3.5a erzeugen, dann `kss-deploy <aktueller sha>`. Ältere Exporte prüfst du mit beiden Schlüsseln: `verify_audit_export.py … --public-key alt.pub.pem --public-key neu.pub.pem` (ADR-009 Nr. 8) |
 | Tunnel-Token wechseln | Dashboard: Tunnel → **Refresh token**, neuen Wert in `/srv/kss/.env`, dann `kss-deploy <aktueller sha>` |
 | Zugang sofort sperren | Access-Anwendung `kss-mcp` oder Service-Token `kss-agent` im Dashboard widerrufen |
 | Agent-Token wechseln | neuen Hash in `/srv/kss/agents.yaml`, dann `kss-deploy <aktueller sha>` |
@@ -269,4 +308,5 @@ Ab **29.12.** keine Arch-Systemupdates bis nach der Demo (ADR-006). `cloudflared
 
 - ~~naive-agent kann keine zusätzlichen Header senden~~ erledigt (PR #10): `CF_ACCESS_CLIENT_ID`/`CF_ACCESS_CLIENT_SECRET` setzen, siehe `naive-agent/README.md`.
 - ~~Pins für `crm` und `mail`~~ erledigt (PR #10, #13), stehen in `config/pins.yaml`.
+- **Beobachtung 20.12.2026:** `https://kss.amjadalsayedali.de/mcp/crm` liefert eine eigene Seite „Temporarily unavailable“ (HTTP 503) **ohne** Access-Anmeldung. Das Gateway läuft also noch nicht hinter dem Tunnel, und vermutlich fehlt die Access-Anwendung `kss-mcp` aus 2.4. Vor dem Start der Route prüfen, dass ohne Service-Token `403` kommt (Abschnitt 5).
 - Cloudflare sieht den Verkehr im Klartext (TLS endet am Edge). Für Fake-Daten akzeptabel, offen benennen (ADR-006).
