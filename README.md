@@ -69,6 +69,7 @@ Firewall core, built and tested in CI:
 - [x] **S2 tool pinning:** SHA-256 over the canonical (RFC 8785) tool object, poisoned descriptions refused at pin time
 - [x] **S3 response inspection:** secrets and IBANs redacted, sentences with prompt-injection patterns or invisible Unicode replaced by `[REDACTED:PROMPT_INJECTION]`
 - [x] **Audit log:** hash chain in PostgreSQL, written *before* the upstream call, with `verify` and `export`
+- [x] **Signed evidence:** Ed25519-signed checkpoints in the chain and a signed export that anyone can check without the gateway, using only Python's standard library ([ADR-009](docs/adr/ADR-009-signierte-pruefpunkte.md))
 - [x] **Attack suite:** 46 demo-scope cases (34 attacks, 12 benign) replayed against the real gateway in every CI run
 - [x] Docker Compose stack, CI with tests, corpus check, Compose smoke test and Trivy image scan
 
@@ -204,9 +205,24 @@ Operator commands (the gateway jar doubles as a CLI with the same configuration)
 
 ```bash
 java -jar gateway.jar pin snapshot crm   # print pins for review; refuses suspicious tools (exit 2)
-java -jar gateway.jar audit verify       # recompute the hash chain, report gaps and edited rows
-java -jar gateway.jar audit export       # JSON Lines plus a final head hash to store elsewhere
+java -jar gateway.jar audit verify       # recompute the hash chain and check signed checkpoints
+java -jar gateway.jar audit export       # JSON Lines plus a final (signed) head to store elsewhere
+java -jar gateway.jar audit public-key   # key id and public key to publish
 ```
+
+Signed evidence (optional locally, required in production): create a key with
+`openssl genpkey -algorithm ed25519 -out audit-signing.pem` and
+`openssl pkey -in audit-signing.pem -pubout -out audit-signing.pub.pem`, then set
+`KSS_AUDIT_SIGNING_PRIVATE_KEY_FILE` and `KSS_AUDIT_SIGNING_PUBLIC_KEY_FILE`. The gateway then signs a
+checkpoint after every 100 entries and after each start. An auditor checks an export without access to
+the gateway or its database:
+
+```bash
+python3 scripts/verify_audit_export.py audit.jsonl --key-id ed25519:<published id>
+```
+
+What it proves and what not: whoever controls only the database can no longer rewrite entries before
+the last checkpoint unnoticed. Whoever also holds the private key can, so keep exports off the server.
 
 ## Repository layout
 
@@ -217,6 +233,7 @@ demo-servers/           Demo MCP servers used as upstreams (crm, mail)
 naive-agent/            Deterministic test agent
 attack-suite/           Attack corpus, schema and checks
 benchmark/              Comparison of MCP gateways against the attack corpus (runner, results)
+scripts/                verify_audit_export.py: stand-alone check of a signed audit export
 config/                 Example configuration, mounted read-only into the gateway
 deploy/compose/         docker-compose.yml (+ .dev.yml, .prod.yml with cloudflared), Postgres role setup
 deploy/server/          Deploy script and sshd restrictions for the demo server
