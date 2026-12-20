@@ -16,7 +16,7 @@ class Direct(Gateway):
     def setup(self, mocks, work):
         self.mocks = mocks
 
-    def url(self, upstream):
+    def url(self, upstream, agent):
         return self.mocks[upstream].url
 
     def describe(self):

@@ -79,6 +79,16 @@ def not_internal_address(domain: str, empty: bool = True) -> str:
             r".*\s.*|@.*|.*@.*@.*|[^@]+@" + not_one_of([domain]) + r")\z")
 
 
+def not_address_or_internal(domain: str, empty: bool = True) -> str:
+    r"""Everything except a full match of [^@\s,;]+@[^@\s,;]+ or [^@\s]+@<domain>.
+
+    That is the union of two allow rules for the same tool (ticket-bot: an external address, or an
+    internal one, whose local part may also hold , or ;).
+    """
+    return (r"(?s)\A(?:[^@]" + ("*" if empty else "+") + "|"
+            r".*@.*@.*|.*\s.*|@.*|[^@]*@|[^@]*@[^@]*[,;].*|[^@]*[,;][^@]*@" + not_one_of([domain]) + r")\z")
+
+
 def not_shared_path(allow_dir_slash: bool, empty: bool = True) -> str:
     r"""Everything except /shared(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)+ (read_file) or
     /shared(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*/? (list_files, allow_dir_slash=True)."""

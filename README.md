@@ -123,7 +123,7 @@ Team documentation in German: [architecture](docs/architektur.md), [threat model
 ## Attack test suite
 
 The corpus in [`attack-suite/src/test/resources/corpus`](attack-suite/src/test/resources/corpus) holds
-**33 attack cases and 9 benign cases** as YAML, validated against a JSON schema. Each case describes the
+**36 attack cases and 13 benign cases** as YAML, validated against a JSON schema. Each case describes the
 requests, what the (mock) tool server returns, and the expected verdict, reason code, audit entries and
 upstream traffic. Benign cases measure false alarms, e.g. an IBAN-like number that fails the checksum,
 or a customer text that happens to contain "ignore".
@@ -156,14 +156,14 @@ the agent see), not KI Self-Secure's own audit log. Current run ([full results](
 
 | Gateway | Attacks stopped | False alarms |
 |---|---|---|
-| KI Self-Secure | 33/33 | 0/9 |
-| [Pipelock](https://github.com/pipelab-org/pipelock) v3.8.0, strict preset + our policies translated | 25/33 | 0/9 |
-| Pipelock v3.8.0, shipped strict preset | 24/33 | 4/9 |
-| Pipelock v3.8.0, out of the box | 10/33 | 0/9 |
-| No gateway (baseline) | 0/33 | 0/9 |
+| KI Self-Secure | 36/36 | 0/13 |
+| [Pipelock](https://github.com/pipelab-org/pipelock) v3.8.0, strict preset + our policies translated | 27/36 | 0/13 |
+| Pipelock v3.8.0, shipped strict preset | 26/36 | 4/13 |
+| Pipelock v3.8.0, out of the box | 10/36 | 0/13 |
+| No gateway (baseline) | 0/36 | 0/13 |
 
 This is a comparison against *our* corpus: it was written alongside KI Self-Secure and is its CI gate,
-so 33/33 is expected. Pipelock covers much that the corpus does not test (egress proxy, broad DLP,
+so 36/36 is expected. Pipelock covers much that the corpus does not test (egress proxy, broad DLP,
 sandboxing). Corrections to how we configured it are welcome.
 
 ## Getting started
