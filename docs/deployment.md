@@ -89,6 +89,16 @@ Erst die Anwendungen, dann die Routen in 2.6. Andernfalls wäre der SSH-Zugang f
 
 Optional für `kss-mcp`: eine zweite Policy mit Action **Allow**, Include **Emails** = deine Adresse. Dann kommst du auch im Browser per Einmal-PIN durch.
 
+### 2.4a Wildcard-DNS und Worker-Routen der Zone (Stand 21.12.2026)
+In der Zone gibt es Einträge, die sonst auch die Demo-Hostnamen erfassen:
+
+| Was | Wirkung auf `kss` und `ssh-kss` | Was zu tun ist |
+|---|---|---|
+| Proxied Wildcard-A-Eintrag `*.amjadalsayedali.de` | Ohne eigenen Eintrag zeigen beide Namen dorthin | Nichts löschen: Die Route in 2.6 legt für jeden Namen einen eigenen CNAME auf den Tunnel an, und ein konkreter Eintrag hat Vorrang vor der Wildcard |
+| Worker-Routen `*.amjadalsayedali.de/*` und `amjadalsayedali.de/*` → Script `swebsite-failover` | Der Worker beantwortet auch Anfragen an `kss` und `ssh-kss` (die Seite „Temporarily unavailable“, HTTP 503) | Unter **Workers Routes** zwei spezifischere Routen `kss.amjadalsayedali.de/*` und `ssh-kss.amjadalsayedali.de/*` mit Worker **None** anlegen. Die spezifischere Route gewinnt, die Anfrage geht dann an den Tunnel |
+
+Test nach 2.4 bis 2.6: `curl -s -o /dev/null -w '%{http_code}\n' https://kss.amjadalsayedali.de/mcp/crm` liefert `403` oder eine Weiterleitung zum Access-Login, aber nicht mehr die 503-Seite des Workers.
+
 ### 2.5 Tunnel anlegen
 1. **Networks → Tunnels** (neu: **Networking → Tunnels**) → **Create a tunnel** → **Cloudflared** → Name `kss-demo`.
 2. Als Umgebung **Docker** wählen. Cloudflare zeigt einen Befehl `docker run … --token eyJ…`. **Nicht ausführen.** Nur den Teil nach `--token` brauchst du; er kommt in 3.4 direkt auf dem Server in die `.env`.
@@ -308,5 +318,5 @@ Ab **29.12.** keine Arch-Systemupdates bis nach der Demo (ADR-006). `cloudflared
 
 - ~~naive-agent kann keine zusätzlichen Header senden~~ erledigt (PR #10): `CF_ACCESS_CLIENT_ID`/`CF_ACCESS_CLIENT_SECRET` setzen, siehe `naive-agent/README.md`.
 - ~~Pins für `crm` und `mail`~~ erledigt (PR #10, #13), stehen in `config/pins.yaml`.
-- **Beobachtung 20.12.2026:** `https://kss.amjadalsayedali.de/mcp/crm` liefert eine eigene Seite „Temporarily unavailable“ (HTTP 503) **ohne** Access-Anmeldung. Das Gateway läuft also noch nicht hinter dem Tunnel, und vermutlich fehlt die Access-Anwendung `kss-mcp` aus 2.4. Vor dem Start der Route prüfen, dass ohne Service-Token `403` kommt (Abschnitt 5).
+- **Beobachtung 20./21.12.2026:** `https://kss.amjadalsayedali.de/mcp/crm` liefert die Seite „Temporarily unavailable“ (HTTP 503) **ohne** Access-Anmeldung. Ursache laut Lesecheck im Konto: Zero Trust/Access ist noch nicht aktiviert, es gibt noch keinen Tunnel, und die Wildcard-Worker-Route `swebsite-failover` beantwortet den Namen (siehe 2.4a).
 - Cloudflare sieht den Verkehr im Klartext (TLS endet am Edge). Für Fake-Daten akzeptabel, offen benennen (ADR-006).
