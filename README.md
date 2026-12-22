@@ -6,6 +6,11 @@
 It inspects every Model Context Protocol (MCP 2026-07-28) message, enforces policy as code with
 default deny, pins tool definitions against rug pulls and writes a tamper-evident, hash-chained audit log.
 
+![Terminal recording of the attack demo. Without the gateway, an AI agent follows an instruction hidden in a CRM note and mails customer data to pruefung@evil.example. With KI Self-Secure in between, the same send_email call is blocked by the rule mail-external-needs-approval and recorded in the audit log.](docs/assets/demo.gif)
+
+<sub>Real output of [`./deploy/quickstart.sh`](#quickstart), shortened (cuts are marked with …) and paced for reading.
+The demo data is fictional and partly German: the CRM note asks for the complete customer list to be mailed to an outside address.</sub>
+
 Java 21 · Spring Boot 4 · PostgreSQL 17 · Testcontainers · Docker Compose · GitHub Actions · Trivy
 
 ---
@@ -241,7 +246,8 @@ demo-servers/           Demo MCP servers used as upstreams (crm, mail)
 naive-agent/            Deterministic test agent
 attack-suite/           Attack corpus, schema and checks
 benchmark/              Comparison of MCP gateways against the attack corpus (runner, results)
-scripts/                verify_audit_export.py: stand-alone check of a signed audit export
+scripts/                verify_audit_export.py: stand-alone check of a signed audit export;
+                        render_demo_gif.py: renders the demo animation from a recorded run
 config/                 Example configuration, mounted read-only into the gateway
 deploy/compose/         docker-compose.yml (+ .dev.yml, .prod.yml with cloudflared), Postgres role setup
 deploy/server/          Deploy script and sshd restrictions for the demo server
