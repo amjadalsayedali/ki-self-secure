@@ -197,7 +197,7 @@ Token-Bucket je `agentId` + `upstream`: **60 `tools/call` pro Minute, Burst 20**
 
 **Entwicklung:** `docker compose up` startet `gateway`, `postgres:17`, `demo-crm`, `demo-mail`.
 
-**Live-Demo:** Amjads Server (Arch Linux, Docker, IPv4 wechselt) mit **Cloudflare Tunnel**, [ADR-006](adr/ADR-006-deployment-cloudflare-tunnel.md):
+**Live-Demo:** eigener Server (Arch Linux, Docker, IPv4 wechselt) mit **Cloudflare Tunnel**, [ADR-006](adr/ADR-006-deployment-cloudflare-tunnel.md):
 - Container `cloudflared` baut eine **ausgehende** Verbindung zu Cloudflare auf. Kein offener Port am Router, wechselnde IP egal, TLS-Zertifikat übernimmt Cloudflare.
 - Öffentlicher Hostname (z. B. `kss.<domain>`) zeigt nur auf `http://gateway:8080`. In der Tunnel-Konfiguration nur Pfad `/mcp/*` freigeben, alles andere 404.
 - Postgres, Demo-Server und Actuator nur im internen Docker-Netz.

@@ -76,7 +76,7 @@ rules:
 - + Bestehende Regeldateien bleiben gültig; ohne `untrustedSources` ändert sich nichts.
 - − Erster Zustand im Gateway, der über einen Aufruf hinaus lebt.
 - − Nutzwert hängt an einer guten Quellenliste.
-- Offen für Amjad: Soll `support-bot` die Regel `mail-external-needs-approval` mit dem Flag versehen?
+- Offen: Soll `support-bot` die Regel `mail-external-needs-approval` mit dem Flag versehen?
   Heute ändert das nichts (`approve` wirkt wie `deny`), ab S4 würde eine externe Mail nach dem Lesen
   fremder Daten gar nicht erst zur Freigabe vorgelegt. Bewusst nicht in diesem Schritt, weil es das
   Demo-Drehbuch (Fall 1, `APPROVAL_UNAVAILABLE`) ändert.

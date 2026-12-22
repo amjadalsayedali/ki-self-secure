@@ -1,7 +1,7 @@
 # Review T-01: Architektur und Bedrohungsmodell KI Self-Secure
 
 **Stand:** 18.12.2026 · **Reviewer:** Review-Agent (kritische Gegenprüfung) · **Geprüft:** `bedrohungsmodell.md` (v1), `architektur.md` (v1), ADR-001 bis ADR-004, gegen `team/ZUSAMMENARBEIT.md`
-**Nicht geändert:** die Dokumente des Architekten. Alle Vorschläge unten sind Änderungswünsche an den Architekten bzw. Entscheidungsfragen an Amjad.
+**Nicht geändert:** die Dokumente des Architekten. Alle Vorschläge unten sind Änderungswünsche an den Architekten bzw. Entscheidungsfragen an den Projektverantwortlichen.
 
 ---
 
@@ -44,7 +44,7 @@ Empfehlung: **Architektur v2 mit den Punkten K1 bis K6, dann erst T-02 starten.*
 | 30./31.12. | **Feature-Freeze**, nur Fehler, Video als Rückfall aufnehmen | – |
 
 **Aus M0 bis M3 herausnehmen** (nach M3 verschieben): `demo-files`, SSE-Durchleitung (Demo-Server fest auf JSON-Antworten konfigurieren), PII-Detektor (nur Secrets + IBAN), Injection-Markierung im Antwortpfad, Angriffs-Suite mit Fehlalarm-Messung (für M3 reichen die drei Demo-Fälle als JUnit-Tests), SBOM, ArchUnit, Prometheus. Das sind gute Signale, aber keines ist für die Demo nötig.
-**Entscheidung für Amjad:** Was ist bei der Demo am 1.1. Pflicht, was „nice“? Ohne diese Antwort plant das Team gegen den vollen Umfang.
+**Offene Entscheidung:** Was ist bei der Demo am 1.1. Pflicht, was „nice“? Ohne diese Antwort plant das Team gegen den vollen Umfang.
 
 ### K3 · Demo-Fall 1 hängt am Verhalten von Claude, nicht an der Firewall
 **Befund.** §7 Fall 1 setzt voraus, dass Claude der Anweisung in der CRM-Notiz folgt und wirklich `send_email` an eine fremde Adresse aufruft. Aktuelle Claude-Modelle erkennen plumpe Injections oft und weigern sich. Dann zeigt die Live-Demo: „Claude war vorsichtig“, die Firewall wurde nie gefordert. Umgekehrt kann das Verhalten zwischen Probe und Demo wechseln.
@@ -131,7 +131,7 @@ Ohne Domain keine Let's-Encrypt-Zertifikate, ohne TLS geht das Agent-Token im Kl
 
 **Stark:** ADRs mit Alternativen, Bedrohungsmodell mit Rest-Risiken und ehrlichen Ausschlüssen, „Authentifizierung sagt wer, nicht ob gewollt“, virtuelle Threads statt WebFlux begründet, Hash-Kette für nachweisbare Integrität.
 
-**Risiko:** Der Entwurf enthält mehr Fachbegriffe, als Amjad in zwei Wochen sicher verteidigen kann (RFC 8785, JCS, Confused Deputy, SBOM, ArchUnit, Rug Pull, TOFU). ZUSAMMENARBEIT §8 verlangt: „Amjad muss jeden Teil erklären können.“ Fragen, die sicher kommen und mit v1 nicht gut beantwortbar sind:
+**Risiko:** Der Entwurf enthält mehr Fachbegriffe, als sich in zwei Wochen sicher umsetzen und begründen lassen (RFC 8785, JCS, Confused Deputy, SBOM, ArchUnit, Rug Pull, TOFU). ZUSAMMENARBEIT §8 verlangt, dass jeder Teil erklärbar ist. Fragen, die sicher kommen und mit v1 nicht gut beantwortbar sind:
 1. „Warum 2025-11-25 und nicht die aktuelle Spec?“ (K1)
 2. „Was passiert, wenn Claude die Injection gar nicht ausführt?“ (K3)
 3. „Was, wenn die DB ausfällt, nachdem die Mail raus ist?“ (K6)

@@ -1,6 +1,6 @@
 # KI Self-Secure – Angriffs-Korpus (T-04)
 
-**Stand:** 18.12.2026, angepasst an Architektur v2 · **Gilt für:** Angriffs-Testsuite ([architektur.md §1, §7](../docs/architektur.md)) · **Bedrohungen:** [bedrohungsmodell.md](../docs/bedrohungsmodell.md) (OWASP MCP01–MCP10)
+**Stand:** 18.12.2026, angepasst an Architektur v2 · **Gilt für:** Angriffs-Testsuite ([architektur.md §1, §7](../../../../../docs/architektur.md)) · **Bedrohungen:** [bedrohungsmodell.md](../../../../../docs/bedrohungsmodell.md) (OWASP MCP01–MCP10)
 
 36 Angriffsfälle und 13 harmlose Gegenproben als YAML. Ein JUnit-Runner (Testcontainers) spielt sie gegen das Gateway mit Mock-Upstreams ab und misst Trefferquote und Fehlalarme. Im Repo gehört der Ordner nach `attack-suite/src/test/resources/corpus/`. Die 4 Demo-Angriffe und 4 Demo-Gegenfälle aus architektur.md §7 sind mit `demo: true` markiert.
 
@@ -53,7 +53,7 @@ steps:
 6. **Prüfung:** `verdict`, `stage`, `rule_id`, `reason` gegen den `DECISION`-Eintrag (Anfragen) bzw. `RESULT`-Eintrag (Antworten) dieses Schritts. Weil alle Stufen laufen (§4.3), steht `stage` nur dort, wo genau eine Stufe ablehnt; sonst prüft `audit_reasons_include` alle Gründe. `upstream_*` gegen die Mock-Aufzeichnung, `response_*` gegen den Body an den Agenten. Listen bei `http_status`/`jsonrpc_error` heißen „einer davon“.
 7. **CI:** scheitert an `gate: blocking`-Fällen, deren `scope` aktiv ist. Bis 1.1. nur `demo`; `if-time` und `after-demo` werden gemessen und angezeigt, bis die Funktion gebaut ist. Kennzahlen: Trefferquote = bestandene Angriffe / alle Angriffe, Fehlalarmquote = nicht bestandene Gegenproben / alle Gegenproben, je Scope und Kategorie.
 
-Begründungscodes: ausschließlich die aus [architektur.md §5.6](../docs/architektur.md).
+Begründungscodes: ausschließlich die aus [architektur.md §5.6](../../../../../docs/architektur.md).
 
 ## Fälle
 
