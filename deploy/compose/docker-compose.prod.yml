@@ -28,6 +28,8 @@ services:
       KSS_AUDIT_SIGNING_PUBLIC_KEY_FILE: /run/kss-keys/audit-signing.pub.pem
       # Last own checkpoint outside the database; checked before every signature (ADR-009).
       KSS_AUDIT_ANCHOR_FILE: /var/lib/kss/audit-anchor
+      # Only for one start after a lost anchor volume (docs/deployment.md 3.5a).
+      KSS_AUDIT_ANCHOR_INIT: ${KSS_AUDIT_ANCHOR_INIT:-false}
     volumes:
       # Server-specific agent list (token hashes only), kept outside the git checkout.
       - ${KSS_AGENTS_FILE:?set in .env}:/app/config/agents.yaml:ro

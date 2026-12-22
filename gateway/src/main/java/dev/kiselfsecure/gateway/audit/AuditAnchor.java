@@ -34,11 +34,14 @@ public class AuditAnchor {
     }
 
     private final Path file;
+    private final boolean strict;
+    private final boolean init;
 
     @Autowired
     public AuditAnchor(@Value("${kss.audit.anchor-file:}") String file,
-                       @Value("${kss.audit.signing.required:false}") boolean required) {
-        this(file == null || file.isBlank() ? null : Path.of(file.strip()));
+                       @Value("${kss.audit.signing.required:false}") boolean required,
+                       @Value("${kss.audit.anchor-init:false}") boolean init) {
+        this(file == null || file.isBlank() ? null : Path.of(file.strip()), required, init);
         if (this.file == null && required) {
             throw new IllegalStateException("kss.audit.signing.required is true, but kss.audit.anchor-file is not "
                     + "set: without an anchor outside the database the gateway could sign a rewritten chain (ADR-009)");
@@ -46,7 +49,24 @@ public class AuditAnchor {
     }
 
     public AuditAnchor(Path file) {
+        this(file, false, false);
+    }
+
+    /**
+     * @param strict production: a missing file while the chain already holds own checkpoints means the
+     *               anchor volume was lost, and the gateway refuses to sign until {@code init} is set
+     * @param init   {@code kss.audit.anchor-init}: for exactly one start, take the last own checkpoint
+     *               in the chain as the new anchor
+     */
+    public AuditAnchor(Path file, boolean strict, boolean init) {
         this.file = file;
+        this.strict = strict;
+        this.init = init;
+    }
+
+    /** Whether a missing file may be replaced by the last own checkpoint found in the chain. */
+    public boolean mayRecoverFromChain() {
+        return !strict || init;
     }
 
     public static AuditAnchor none() {
@@ -79,9 +99,16 @@ public class AuditAnchor {
         }
     }
 
-    /** Atomically replaces the file (write to a temp file, then rename). */
-    public void write(Anchor a) {
+    /**
+     * Atomically replaces the file (write to a temp file, then rename). Never moves the anchor back:
+     * of two checkpoints written close together, the older one may arrive here last.
+     */
+    public synchronized void write(Anchor a) {
         if (file == null) {
+            return;
+        }
+        Optional<Anchor> current = read();
+        if (current.isPresent() && current.get().seq() >= a.seq()) {
             return;
         }
         ObjectNode n = Json.object();

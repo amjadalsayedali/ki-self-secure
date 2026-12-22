@@ -45,12 +45,20 @@ prüfen.
    Schreibsperre, ob die Kette diesen Eintrag mit genau diesem Hash noch enthält und von dort lückenlos
    bis zum Kopf läuft. Wenn nicht, signiert es nicht, loggt ERROR, meldet Health DOWN, und jeder weitere
    Audit-Eintrag scheitert: Aufrufe werden abgelehnt (Fail-Closed), beim Start startet das Gateway nicht.
-   Fehlt die Datei (erster Start mit Volume), dient der letzte gültige eigene Prüfpunkt in der Kette als
-   Ausgangspunkt. Mit `kss.audit.signing.required=true` ist die Anker-Datei Pflicht. `audit verify`
+   Fehlt die Datei und hat die Kette noch keinen eigenen Prüfpunkt (erster Start), beginnt der Anker
+   mit dem ersten Prüfpunkt. Mit `kss.audit.signing.required=true` ist die Anker-Datei Pflicht; fehlt
+   sie, obwohl die Kette schon eigene Prüfpunkte hat, ist das Volume verloren gegangen, und das Gateway
+   signiert nicht und startet nicht. Erst ein Start mit `kss.audit.anchor-init=true` übernimmt den
+   letzten eigenen Prüfpunkt der Kette als neuen Anker, nachdem der Betreiber die Kette gegen seinen
+   letzten Export geprüft hat. Ohne `required` (lokal) geschieht das mit einem ERROR-Log. Der Anker
+   wird nur vorwärts geschrieben (höhere `seq`). `audit verify`
    meldet einen Fehler, wenn die Kette den Anker nicht mehr enthält.
 9. **Gelöschte spätere Prüfpunkte.** Nach einem Start mit Schlüssel (CONFIG_LOADED mit `auditKeyId`)
    ist eine Strecke von mehr als 2 × `checkpoint-every` Einträgen ohne gültigen Prüfpunkt ein Fehler, in
    `audit verify` und im Prüfskript. Längere Strecken nach einem Start ohne Schlüssel bleiben Warnungen.
+   Diese Regel ist nur eine Heuristik und kein Schutz: Wer beim Neu-Hashen auch `auditKeyId` aus
+   CONFIG_LOADED entfernt, macht aus dem Fehler eine Warnung. Den Angriff fangen der Anker im Gateway
+   (Nr. 8) und der Vergleich mit einem früheren Export (Nr. 10).
 10. **Externe Prüfung gegen Rückschritt.** `verify_audit_export.py --previous alter-export.jsonl` (oder
    `--expect-head SEQ:HASH`) verlangt, dass der neue Export den alten Kopf an derselben `seq` mit
    demselben Hash enthält. Ohne diesen Vergleich kann ein externer Prüfer ein Zurücksetzen nicht erkennen.

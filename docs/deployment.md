@@ -203,7 +203,9 @@ sudo -iu deploy bash -c 'cd /srv/kss/keys && umask 077 \
   enthält. Das Volume nie zusammen mit der Datenbank löschen. Meldet das Gateway „AUDIT CHAIN TAMPERED“
   (Health DOWN, alle Aufrufe abgelehnt), nichts neu starten oder zurücksetzen: Export sichern
   (`audit export`), mit dem letzten außer Haus gesicherten Export vergleichen (`--previous`) und erst dann
-  entscheiden.
+  entscheiden. Meldet es, dass die Anker-Datei fehlt, obwohl die Kette schon eigene Prüfpunkte hat, ist
+  das Volume verloren gegangen: Kette wie oben gegen den letzten Export prüfen, dann genau einmal mit
+  `KSS_AUDIT_ANCHOR_INIT=true` in `.env` starten und die Zeile danach wieder entfernen.
 - Nach dem ersten Start (3.9) die **Schlüssel-ID** (voller Fingerabdruck, `ed25519:` + 64 Hex-Zeichen)
   anzeigen und veröffentlichen (README, Website):
   ```bash

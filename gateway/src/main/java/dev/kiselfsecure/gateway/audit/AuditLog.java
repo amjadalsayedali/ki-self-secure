@@ -147,8 +147,17 @@ public class AuditLog {
         Optional<AuditAnchor.Anchor> a = anchor.read();
         if (a.isEmpty()) {
             a = AuditVerifier.lastOwnCheckpoint(store.readAll(), signer.trustedKeys(), signer.keyId());
-            a.ifPresent(x -> log.warn("audit anchor {} missing; starting from the last own checkpoint at seq {}",
-                    anchor.file(), x.seq()));
+            if (a.isPresent()) {
+                // The chain has own checkpoints but the file is gone: the anchor volume was lost (or
+                // removed). Taking the chain's word for it would silently drop the protection.
+                if (!anchor.mayRecoverFromChain()) {
+                    return "anchor file " + anchor.file() + " is missing although the chain holds own checkpoints"
+                            + " up to seq " + a.get().seq() + " (anchor volume lost?). Check the chain against your"
+                            + " last export, then start once with KSS_AUDIT_ANCHOR_INIT=true (docs/deployment.md 3.5a)";
+                }
+                log.error("audit anchor {} missing; re-anchoring at the last own checkpoint in the chain, seq {}."
+                        + " A rollback made together with removing the anchor would go unnoticed", anchor.file(), a.get().seq());
+            }
         }
         if (a.isEmpty()) {
             return null;

@@ -170,6 +170,43 @@ class AuditAnchorTest {
     }
 
     @Test
+    void lostAnchorVolumeStopsProductionUntilAnchorInit() throws Exception {
+        start(gateway());
+        decisions(gateway(), 7);
+        Files.delete(dir.resolve("audit-anchor"));
+        AuditAnchor prod = new AuditAnchor(dir.resolve("audit-anchor"), true, false);
+        AuditLog log = new AuditLog(store, Clock.systemUTC(), signer, prod, EVERY);
+        assertThatThrownBy(log::checkpoint).isInstanceOf(AuditTamperedException.class)
+                .hasMessageContaining("anchor volume lost").hasMessageContaining("KSS_AUDIT_ANCHOR_INIT");
+        assertThat(log.tampered()).isNotNull();
+        assertThat(Files.exists(dir.resolve("audit-anchor"))).isFalse();
+
+        AuditAnchor init = new AuditAnchor(dir.resolve("audit-anchor"), true, true);
+        AuditLog again = new AuditLog(store, Clock.systemUTC(), signer, init, EVERY);
+        assertThat(again.checkpoint()).isPresent();
+        assertThat(anchor().read()).isPresent();
+    }
+
+    @Test
+    void firstStartInProductionNeedsNoAnchorInit() {
+        AuditAnchor prod = new AuditAnchor(dir.resolve("audit-anchor"), true, false);
+        AuditLog log = new AuditLog(store, Clock.systemUTC(), signer, prod, EVERY);
+        start(log);
+        assertThat(log.tampered()).isNull();
+        assertThat(prod.read()).isPresent();
+    }
+
+    @Test
+    void anchorNeverMovesBack() {
+        AuditAnchor a = anchor();
+        a.write(new AuditAnchor.Anchor(10, new byte[32]));
+        a.write(new AuditAnchor.Anchor(7, new byte[32]));
+        assertThat(a.read().orElseThrow().seq()).isEqualTo(10);
+        a.write(new AuditAnchor.Anchor(11, new byte[32]));
+        assertThat(a.read().orElseThrow().seq()).isEqualTo(11);
+    }
+
+    @Test
     void unreadableAnchorIsAnErrorNotASkip() throws Exception {
         Files.writeString(dir.resolve("audit-anchor"), "not json");
         AuditLog log = gateway();
@@ -179,8 +216,8 @@ class AuditAnchorTest {
 
     @Test
     void productionNeedsAnAnchorFile() {
-        assertThatThrownBy(() -> new AuditAnchor("", true)).hasMessageContaining("kss.audit.anchor-file");
-        assertThat(new AuditAnchor("", false).enabled()).isFalse();
+        assertThatThrownBy(() -> new AuditAnchor("", true, false)).hasMessageContaining("kss.audit.anchor-file");
+        assertThat(new AuditAnchor("", false, false).enabled()).isFalse();
     }
 
     @Test
