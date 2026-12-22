@@ -2,7 +2,7 @@
 
 **Stand:** 20.12.2026 · **Rolle:** DevOps · **Grundlage:** [ADR-006](adr/ADR-006-deployment-cloudflare-tunnel.md), [architektur.md §6](architektur.md)
 
-Diese Anleitung ist für Amjad: Sie beschreibt alles, was **du selbst** in Cloudflare, auf dem Server und in GitHub tun musst. Kein Schritt verlangt, dass du ein Passwort oder Token in einen Chat oder ein Ticket kopierst. Geheimnisse gehen nur an drei Orte: in `/srv/kss/.env` auf dem Server, in GitHub-Secrets und in deinen Passwortmanager.
+Diese Anleitung beschreibt alles, was **du selbst** als Betreiber in Cloudflare, auf dem Server und in GitHub tun musst. Kein Schritt verlangt, dass du ein Passwort oder Token in einen Chat oder ein Ticket kopierst. Geheimnisse gehen nur an drei Orte: in `/srv/kss/.env` auf dem Server, in GitHub-Secrets und in deinen Passwortmanager.
 
 Platzhalter, die du ersetzt, falls du andere Namen willst:
 
