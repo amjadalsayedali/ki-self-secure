@@ -2,14 +2,19 @@
 """Verify a KI Self-Secure audit export without the gateway or its database (ADR-009).
 
     python3 scripts/verify_audit_export.py export.jsonl --public-key audit-signing.pub.pem
-    python3 scripts/verify_audit_export.py export.jsonl --key-id ed25519:0123456789abcdef
+    python3 scripts/verify_audit_export.py export.jsonl --key-id ed25519:<64 hex digits> --previous last-week.jsonl
 
 Checks, for every line of `java -jar app.jar audit export`:
   * seq runs 1, 2, 3, ... without gaps,
   * prevHash is the entryHash of the line before (32 zero bytes for the first),
   * entryHash == SHA-256(prevHash || canonical), and "entry" is the same JSON as the canonical bytes,
   * every CHECKPOINT entry signs exactly the entry before it with a trusted Ed25519 key,
-  * the head line matches the last entry and carries a valid signed kss-audit-export/v1 statement.
+  * the head line matches the last entry and carries a valid signed kss-audit-export/v1 statement,
+  * after a start with a signing key (CONFIG_LOADED with auditKeyId) no more than twice
+    --checkpoint-every entries go without a valid checkpoint (otherwise later checkpoints were deleted),
+  * with --previous or --expect-head: the export still contains an older, saved head at the same seq
+    with the same hash. Only this catches a rollback to an older checkpoint followed by a rewrite,
+    so keep each export outside the server and pass the last one next time.
 
 The trusted key comes from --public-key or --key-id, never from the file alone: the export carries its
 public key for convenience, but anyone who rewrites the file could put their own key there.
@@ -124,7 +129,8 @@ def load_public_key_pem(path: str) -> bytes:
 
 
 def key_id(raw: bytes) -> str:
-    return "ed25519:" + hashlib.sha256(raw).hexdigest()[:16]
+    """Full SHA-256 fingerprint: it is the trust anchor, so it is not shortened."""
+    return "ed25519:" + hashlib.sha256(raw).hexdigest()
 
 
 def canonical_statement(statement: dict) -> bytes:
@@ -155,9 +161,29 @@ def _loads(text):
 
 # --- verification ---------------------------------------------------------------------------------
 
-def verify(lines: list[str], trusted: dict[str, bytes], expect_key_id: str | None) -> tuple[list[str], dict]:
-    """Returns (errors, summary). `trusted` maps key id -> raw public key."""
+def verify(lines: list[str], trusted: dict[str, bytes], expect_key_id: str | None,
+           checkpoint_every: int = 100, expect_heads: list[tuple[int, str]] | None = None,
+           warnings: list[str] | None = None) -> tuple[list[str], dict]:
+    """Returns (errors, summary). `trusted` maps key id -> raw public key.
+
+    `expect_heads` are (seq, entryHash) pairs from older exports that must still be in this one.
+    """
     errors: list[str] = []
+    warnings = warnings if warnings is not None else []
+    hashes: dict[int, str] = {}
+    keyed_region = False
+    keyed_unsigned = 0
+    run = 0
+    run_start = 1
+
+    def end_run():
+        if keyed_unsigned > 2 * checkpoint_every:
+            errors.append(f"seq {run_start} to {run_start + run - 1}: {run} entries without a signed checkpoint "
+                          f"after a start with a signing key (expected one at least every {checkpoint_every}); "
+                          "later checkpoints may have been deleted")
+        elif run > checkpoint_every:
+            warnings.append(f"seq {run_start} to {run_start + run - 1}: {run} entries without a signed checkpoint")
+
     prev = bytes(32)
     expected_seq = 1
     checkpoints = 0
@@ -198,6 +224,13 @@ def verify(lines: list[str], trusted: dict[str, bytes], expect_key_id: str | Non
             errors.append(f"{where}: 'entry' differs from the hashed canonical bytes")
         if entry.get("seq") != seq:
             errors.append(f"{where}: seq inside the hashed entry is {entry.get('seq')}")
+        hashes[seq] = entry_hash.hex()
+        if entry.get("kind") == "CONFIG_LOADED":
+            keyed_region = bool((entry.get("detail") or {}).get("auditKeyId"))
+        if entry.get("kind") != "CHECKPOINT":
+            run += 1
+            if keyed_region:
+                keyed_unsigned += 1
         if entry.get("kind") == "CHECKPOINT":
             detail = entry.get("detail") or {}
             st = detail.get("statement") or {}
@@ -211,7 +244,17 @@ def verify(lines: list[str], trusted: dict[str, bytes], expect_key_id: str | Non
             if ok:
                 checkpoints += 1
                 signed_through = seq - 1
+                end_run()
+                run, keyed_unsigned, run_start = 0, 0, seq + 1
         prev = entry_hash
+    end_run()
+    for old_seq, old_hash in expect_heads or []:
+        if old_seq not in hashes:
+            errors.append(f"an earlier export ended at seq {old_seq}, but this export stops before it "
+                          "(log truncated or rolled back)")
+        elif hashes[old_seq] != old_hash:
+            errors.append(f"seq {old_seq} has a different hash than in an earlier export "
+                          "(log rolled back and rewritten)")
 
     head = head_line["head"]
     last_seq = expected_seq - 1
@@ -269,11 +312,34 @@ def main(argv=None) -> int:
                     help="trusted Ed25519 public key (PEM); repeat for rotated keys")
     ap.add_argument("--key-id", metavar="ID",
                     help="trust the key embedded in the export only if it has this id (ed25519:...)")
+    ap.add_argument("--previous", action="append", default=[], metavar="JSONL",
+                    help="an older export of the same log; its head must still be in this one")
+    ap.add_argument("--expect-head", action="append", default=[], metavar="SEQ:HASH",
+                    help="a saved head (seq and entryHash) that must still be in this export")
+    ap.add_argument("--checkpoint-every", type=int, default=100, metavar="N",
+                    help="the gateway's kss.audit.checkpoint-every (default 100)")
     ap.add_argument("--json", action="store_true", help="print the summary as JSON")
     args = ap.parse_args(argv)
 
     if not args.public_key and not args.key_id:
         ap.error("give --public-key or --key-id: the key inside the export alone proves nothing")
+    expect_heads: list[tuple[int, str]] = []
+    try:
+        for item in args.expect_head:
+            seq_text, hash_text = item.split(":", 1)
+            if len(hash_text) != 64 or int(hash_text, 16) < 0:
+                raise ValueError("hash must be 64 hex digits")
+            expect_heads.append((int(seq_text), hash_text.lower()))
+        for path in args.previous:
+            with open(path, encoding="utf-8") as f:
+                rows = [ln for ln in f.read().split("\n") if ln.strip()]
+            head = _loads(rows[-1])["head"]
+            expect_heads.append((int(head["seq"]), str(head["entryHash"]).lower()))
+    except (OSError, ValueError, KeyError, IndexError) as e:
+        print(f"cannot use --previous/--expect-head: {e}", file=sys.stderr)
+        return 2
+    if args.key_id and not (args.key_id.startswith("ed25519:") and len(args.key_id) == 8 + 64):
+        ap.error("--key-id must be the full fingerprint: ed25519: followed by 64 hex digits")
     trusted: dict[str, bytes] = {}
     for path in args.public_key:
         try:
@@ -295,9 +361,14 @@ def main(argv=None) -> int:
             embedded = b""
         if key_id(embedded) == args.key_id:
             trusted[args.key_id] = embedded
-    errors, summary = verify(lines, trusted, args.key_id)
+    warnings: list[str] = []
+    errors, summary = verify(lines, trusted, args.key_id, args.checkpoint_every, expect_heads, warnings)
     for e in errors:
         print("ERROR", e)
+    for w in warnings:
+        print("WARN ", w)
+    if summary and not expect_heads:
+        print("NOTE  without --previous or --expect-head a rollback to an older checkpoint cannot be detected")
     if args.json:
         print(json.dumps({"ok": not errors, **summary, "errors": errors}, indent=2))
     elif summary:
