@@ -13,7 +13,8 @@ RUN --mount=type=cache,target=/root/.m2 \
 
 FROM eclipse-temurin:21-jre-alpine
 RUN apk upgrade --no-cache \
- && addgroup -S kss && adduser -S -G kss kss
+ && addgroup -S kss && adduser -S -G kss kss \
+ && install -d -o kss -g kss -m 700 /var/lib/kss
 WORKDIR /app
 COPY --from=build /app.jar app.jar
 USER kss

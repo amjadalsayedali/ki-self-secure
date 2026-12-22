@@ -56,6 +56,9 @@ public class GatewayCommands implements CommandLineRunner, ExitCodeGenerator {
                             r.checkpoints(), r.signedThroughSeq(), r.headSeq() - r.signedThroughSeq(),
                             String.join(", ", signer.trustedKeys().keySet()));
                 }
+                if (r.anchor() != null) {
+                    out.println("anchor: " + r.anchor());
+                }
                 return r.ok() ? 0 : 1;
             }
             case "audit public-key" -> {

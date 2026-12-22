@@ -44,11 +44,17 @@ kss:
   audit:
     # Signed CHECKPOINT after this many entries and once after each start (ADR-009).
     checkpoint-every: 100
+    # seq and hash of the last own checkpoint, outside the database (ADR-009). Before every checkpoint
+    # the gateway checks that the chain still contains it; empty = off (local only).
+    anchor-file: ""
+    # With required=true a missing anchor file while the chain already has own checkpoints stops the
+    # gateway (anchor volume lost?). true for exactly one start re-anchors at the last own checkpoint.
+    anchor-init: false
     signing:
       # Ed25519 PEM files from "openssl genpkey -algorithm ed25519"; empty = signing off.
       private-key-file: ""
       public-key-file: ""
       # Older public keys that stay valid for verify after a key change (comma-separated paths).
       trusted-public-key-files: ""
-      # true in production (docker-compose.prod.yml): refuse to start without a key.
+      # true in production (docker-compose.prod.yml): refuse to start without a key and an anchor file.
       required: false

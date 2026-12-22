@@ -12,6 +12,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
@@ -24,15 +25,19 @@ import tools.jackson.databind.JsonNode;
  *
  * <p>Signed CHECKPOINT entries (ADR-009) are checked against the trusted public keys: right type, they
  * sign exactly the entry before them, the key is known and the Ed25519 signature is valid. Runs of more
- * than {@code checkpoint-every} entries without a valid checkpoint are reported, and with a key
- * configured a chain longer than that without any valid checkpoint is an error, because that is what
- * a chain rewritten without the private key looks like.
+ * than {@code checkpoint-every} entries without a valid checkpoint are reported. After a start with a
+ * signing key (CONFIG_LOADED with {@code auditKeyId}) the gateway signs at least every
+ * {@code checkpoint-every} entries, so a run of more than twice that is an error: it is what a chain
+ * looks like whose later checkpoints were deleted. With an anchor (seq and hash of the last own
+ * checkpoint, kept outside the database) the chain must still contain that entry with that hash;
+ * this is the only check that catches a rollback to an older checkpoint.
  */
 @Component
 public class AuditVerifier {
 
+    /** {@code anchor}: "seq N, found" or similar when an anchor was checked, otherwise null. */
     public record Report(boolean ok, long entries, long headSeq, String headHash, long checkpoints,
-                         long signedThroughSeq, List<String> errors, List<String> warnings) {}
+                         long signedThroughSeq, String anchor, List<String> errors, List<String> warnings) {}
 
     private final AuditStore store;
     private final AuditLog log;
@@ -43,7 +48,7 @@ public class AuditVerifier {
     }
 
     public Report verify() {
-        return verify(store.readAll(), log.signer().trustedKeys(), log.checkpointEvery());
+        return verify(store.readAll(), log.signer().trustedKeys(), log.checkpointEvery(), log.anchor().read());
     }
 
     /** Without keys: hashes and columns only; checkpoints are reported as unchecked. */
@@ -52,6 +57,11 @@ public class AuditVerifier {
     }
 
     public static Report verify(List<AuditEntry> entries, Map<String, PublicKey> keys, int checkpointEvery) {
+        return verify(entries, keys, checkpointEvery, Optional.empty());
+    }
+
+    public static Report verify(List<AuditEntry> entries, Map<String, PublicKey> keys, int checkpointEvery,
+                                Optional<AuditAnchor.Anchor> anchor) {
         List<String> errors = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
         byte[] prev = AuditLog.GENESIS;
@@ -62,8 +72,18 @@ public class AuditVerifier {
         long signedThrough = 0;
         long unsignedRun = 0;
         long runStart = 1;
+        boolean keyedRegion = false;
+        long keyedUnsigned = 0;
+        boolean anchorFound = false;
         boolean uncheckedCheckpoint = false;
         for (AuditEntry e : entries) {
+            if (anchor.isPresent() && e.seq() == anchor.get().seq()) {
+                anchorFound = true;
+                if (!Arrays.equals(e.entryHash(), anchor.get().entryHash())) {
+                    errors.add("seq " + e.seq() + ": entry_hash differs from the anchor outside the database "
+                            + "(chain rolled back or rewritten)");
+                }
+            }
             if (e.seq() != expectedSeq) {
                 errors.add("seq " + e.seq() + ": gap, expected " + expectedSeq);
             }
@@ -83,18 +103,25 @@ public class AuditVerifier {
             if ("RESULT".equals(e.kind())) {
                 results.add(e.requestId());
             }
+            if ("CONFIG_LOADED".equals(e.kind())) {
+                keyedRegion = startedWithKey(e);
+            }
             if ("CHECKPOINT".equals(e.kind())) {
                 if (keys.isEmpty()) {
                     uncheckedCheckpoint = true;
                 } else if (checkCheckpoint(e, keys, errors)) {
                     checkpoints++;
                     signedThrough = e.seq() - 1;
-                    reportRun(runStart, unsignedRun, checkpointEvery, warnings);
+                    reportRun(runStart, unsignedRun, keyedUnsigned, checkpointEvery, errors, warnings);
                     unsignedRun = 0;
+                    keyedUnsigned = 0;
                     runStart = e.seq() + 1;
                 }
             } else {
                 unsignedRun++;
+                if (keyedRegion) {
+                    keyedUnsigned++;
+                }
             }
             prev = e.entryHash();
         }
@@ -106,8 +133,12 @@ public class AuditVerifier {
                 errors.add("no valid signed checkpoint in " + unsignedRun + " entries although a signing key is "
                         + "configured: the chain may have been rewritten without the key");
             } else {
-                reportRun(runStart, unsignedRun, checkpointEvery, warnings);
+                reportRun(runStart, unsignedRun, keyedUnsigned, checkpointEvery, errors, warnings);
             }
+        }
+        if (anchor.isPresent() && !anchorFound) {
+            errors.add("the chain ends before seq " + anchor.get().seq() + ", the anchored checkpoint outside the "
+                    + "database (chain truncated or rolled back)");
         }
         for (String id : allowedCalls) {
             if (!results.contains(id)) {
@@ -117,14 +148,73 @@ public class AuditVerifier {
         AuditEntry head = entries.isEmpty() ? null : entries.getLast();
         return new Report(errors.isEmpty(), entries.size(), head == null ? 0 : head.seq(),
                 head == null ? HexFormat.of().formatHex(AuditLog.GENESIS) : HexFormat.of().formatHex(head.entryHash()),
-                checkpoints, signedThrough, List.copyOf(errors), List.copyOf(warnings));
+                checkpoints, signedThrough,
+                anchor.map(a -> "seq " + a.seq() + " " + a.entryHashHex()).orElse(null),
+                List.copyOf(errors), List.copyOf(warnings));
     }
 
-    private static void reportRun(long start, long length, int every, List<String> warnings) {
-        if (length > every) {
-            warnings.add("seq " + start + " to " + (start + length - 1) + ": " + length
-                    + " entries without a signed checkpoint (expected one at least every " + every + ")");
+    /** {@code keyed}: entries of the run written after a start with a signing key. */
+    private static void reportRun(long start, long length, long keyed, int every,
+                                  List<String> errors, List<String> warnings) {
+        String text = "seq " + start + " to " + (start + length - 1) + ": " + length
+                + " entries without a signed checkpoint (expected one at least every " + every + ")";
+        if (keyed > 2L * every) {
+            errors.add(text + " after a start with a signing key: later checkpoints may have been deleted");
+        } else if (length > every) {
+            warnings.add(text);
         }
+    }
+
+    private static boolean startedWithKey(AuditEntry e) {
+        try {
+            return Json.STRICT.readTree(e.canonical()).path("detail").hasNonNull("auditKeyId");
+        } catch (RuntimeException ex) {
+            return false;
+        }
+    }
+
+    /**
+     * Null if {@code tail} (the entries from the anchor's seq on, in order) starts with the anchored
+     * entry, runs gap-free with valid hashes and ends at {@code headSeq}; otherwise what is wrong.
+     */
+    static String anchorProblem(List<AuditEntry> tail, AuditAnchor.Anchor anchor, long headSeq) {
+        if (tail.isEmpty() || tail.getFirst().seq() != anchor.seq()) {
+            return "seq " + anchor.seq() + " (last own checkpoint) is no longer in the chain";
+        }
+        if (!Arrays.equals(tail.getFirst().entryHash(), anchor.entryHash())) {
+            return "seq " + anchor.seq() + " has a different hash than the last own checkpoint";
+        }
+        AuditEntry prev = tail.getFirst();
+        for (AuditEntry e : tail.subList(1, tail.size())) {
+            byte[] expected = Canonical.sha256(ByteBuffer.allocate(e.prevHash().length + e.canonical().length)
+                    .put(e.prevHash()).put(e.canonical()).array());
+            if (e.seq() != prev.seq() + 1 || !Arrays.equals(e.prevHash(), prev.entryHash())
+                    || !Arrays.equals(expected, e.entryHash())) {
+                return "chain broken at seq " + e.seq() + " after the last own checkpoint";
+            }
+            prev = e;
+        }
+        if (prev.seq() != headSeq) {
+            return "head seq " + headSeq + " does not follow from the last own checkpoint";
+        }
+        return null;
+    }
+
+    /** The last checkpoint in {@code entries} that is valid and signed with {@code keyId}. */
+    static Optional<AuditAnchor.Anchor> lastOwnCheckpoint(List<AuditEntry> entries, Map<String, PublicKey> keys,
+                                                          String keyId) {
+        for (int i = entries.size() - 1; i >= 0; i--) {
+            AuditEntry e = entries.get(i);
+            if (!"CHECKPOINT".equals(e.kind())) {
+                continue;
+            }
+            List<String> ignored = new ArrayList<>();
+            PublicKey own = keys.get(keyId);
+            if (own != null && checkCheckpoint(e, Map.of(keyId, own), ignored)) {
+                return Optional.of(new AuditAnchor.Anchor(e.seq(), e.entryHash()));
+            }
+        }
+        return Optional.empty();
     }
 
     /** True if the checkpoint is valid; otherwise adds the reason to {@code errors}. */

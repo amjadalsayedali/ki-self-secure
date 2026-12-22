@@ -26,12 +26,18 @@ services:
       KSS_AUDIT_SIGNING_REQUIRED: "true"
       KSS_AUDIT_SIGNING_PRIVATE_KEY_FILE: /run/kss-keys/audit-signing.pem
       KSS_AUDIT_SIGNING_PUBLIC_KEY_FILE: /run/kss-keys/audit-signing.pub.pem
+      # Last own checkpoint outside the database; checked before every signature (ADR-009).
+      KSS_AUDIT_ANCHOR_FILE: /var/lib/kss/audit-anchor
+      # Only for one start after a lost anchor volume (docs/deployment.md 3.5a).
+      KSS_AUDIT_ANCHOR_INIT: ${KSS_AUDIT_ANCHOR_INIT:-false}
     volumes:
       # Server-specific agent list (token hashes only), kept outside the git checkout.
       - ${KSS_AGENTS_FILE:?set in .env}:/app/config/agents.yaml:ro
       # Audit signing key, mounted file by file from a 700 directory (docs/deployment.md §3.5a).
       - ${KSS_AUDIT_KEY_DIR:?set in .env}/audit-signing.pem:/run/kss-keys/audit-signing.pem:ro
       - ${KSS_AUDIT_KEY_DIR:?set in .env}/audit-signing.pub.pem:/run/kss-keys/audit-signing.pub.pem:ro
+      # Named volume, so the anchor survives redeploys; never delete it together with the database.
+      - audit-anchor:/var/lib/kss
 
   demo-crm:
     <<: *logging
@@ -77,3 +83,6 @@ services:
     depends_on:
       gateway: { condition: service_healthy }
     networks: [internal]
+
+volumes:
+  audit-anchor: {}

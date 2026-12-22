@@ -62,6 +62,7 @@ class AuditSigningIT {
         registry.add("spring.flyway.password", () -> OWNER_PW);
         registry.add("kss.audit.signing.private-key-file", () -> KEYS.resolve("audit-signing.pem").toString());
         registry.add("kss.audit.signing.public-key-file", () -> KEYS.resolve("audit-signing.pub.pem").toString());
+        registry.add("kss.audit.anchor-file", () -> KEYS.resolve("anchor/audit-anchor").toString());
     }
 
     @Autowired
@@ -84,6 +85,8 @@ class AuditSigningIT {
         assertThat(r.errors()).isEmpty();
         assertThat(r.checkpoints()).isGreaterThanOrEqualTo(1);
         assertThat(r.signedThroughSeq()).isGreaterThanOrEqualTo(1);
+        assertThat(r.anchor()).isNotNull();
+        assertThat(Files.exists(KEYS.resolve("anchor/audit-anchor"))).isTrue();
 
         ByteArrayOutputStream buf = new ByteArrayOutputStream();
         exporter.export(new PrintStream(buf, true, StandardCharsets.UTF_8));

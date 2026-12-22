@@ -9,7 +9,9 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
 import java.util.Optional;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +28,11 @@ import tools.jackson.databind.node.ObjectNode;
  * <p>With a signing key (ADR-009) it appends a signed {@code CHECKPOINT} entry after every
  * {@code kss.audit.checkpoint-every} entries and once after each start. A checkpoint signs the hash of
  * the entry before it, so every earlier entry is covered by a signature the database cannot forge.
+ *
+ * <p>Before signing, it checks the chain against the {@link AuditAnchor} outside the database: the last
+ * own checkpoint must still be in the chain with the same hash, and the chain must run gap-free from
+ * there to the head. If not, it does not sign, reports the audit log as tampered (health DOWN) and
+ * every further append fails, so calls are denied (fail closed). At start this stops the gateway.
  */
 @Component
 public class AuditLog {
@@ -40,12 +47,14 @@ public class AuditLog {
     private final Clock clock;
     private final AuditSigner signer;
     private final int checkpointEvery;
+    private final AuditAnchor anchor;
     private final AtomicInteger sinceCheckpoint = new AtomicInteger();
+    private final AtomicReference<String> tampered = new AtomicReference<>();
 
     @Autowired
-    public AuditLog(AuditStore store, AuditSigner signer,
+    public AuditLog(AuditStore store, AuditSigner signer, AuditAnchor anchor,
                     @Value("${kss.audit.checkpoint-every:" + DEFAULT_CHECKPOINT_EVERY + "}") int checkpointEvery) {
-        this(store, Clock.systemUTC(), signer, checkpointEvery);
+        this(store, Clock.systemUTC(), signer, anchor, checkpointEvery);
     }
 
     public AuditLog(AuditStore store) {
@@ -57,6 +66,10 @@ public class AuditLog {
     }
 
     public AuditLog(AuditStore store, Clock clock, AuditSigner signer, int checkpointEvery) {
+        this(store, clock, signer, AuditAnchor.none(), checkpointEvery);
+    }
+
+    public AuditLog(AuditStore store, Clock clock, AuditSigner signer, AuditAnchor anchor, int checkpointEvery) {
         if (checkpointEvery < 1) {
             throw new IllegalArgumentException("kss.audit.checkpoint-every must be at least 1");
         }
@@ -64,6 +77,7 @@ public class AuditLog {
         this.clock = clock;
         this.signer = signer;
         this.checkpointEvery = checkpointEvery;
+        this.anchor = anchor;
     }
 
     /**
@@ -71,11 +85,14 @@ public class AuditLog {
      * after a stored entry is only logged, because the entry itself is safe and verify reports the gap.
      */
     public AuditEntry append(AuditRecord r) {
+        failIfTampered();
         String argsJson = r.argsSummary() != null ? r.argsSummary().toString() : null;
         AuditEntry e = store.append(head -> build(head, r), argsJson);
         if (signer.enabled() && sinceCheckpoint.incrementAndGet() >= checkpointEvery) {
             try {
                 checkpoint();
+            } catch (AuditTamperedException ex) {
+                // Already recorded in tampered(); this entry is stored, the next append fails closed.
             } catch (RuntimeException ex) {
                 log.warn("audit checkpoint after seq {} failed: {}", e.seq(), ex.toString());
             }
@@ -83,20 +100,86 @@ public class AuditLog {
         return e;
     }
 
-    /** Appends a signed CHECKPOINT over the current head. Empty if signing is off or the log is empty. */
+    /**
+     * Appends a signed CHECKPOINT over the current head, after checking the chain against the anchor.
+     * Empty if signing is off. Throws {@link AuditTamperedException} if the chain no longer matches.
+     */
     public Optional<AuditEntry> checkpoint() {
         if (!signer.enabled()) {
             return Optional.empty();
         }
+        failIfTampered();
         sinceCheckpoint.set(0);
-        // The lock is held while the head is read, so the signed hash is the one this entry links to.
-        return Optional.of(store.append(head -> {
-            AuditEntry h = head.orElseThrow(() -> new IllegalStateException("nothing to sign"));
-            String keyId = signer.keyId();
+        AuditEntry cp;
+        try {
+            // The lock is held while the chain is checked and the head is read, so nothing can be
+            // slipped in between the check and the signature.
+            cp = store.append(head -> {
+                AuditEntry h = head.orElseThrow(() -> new IllegalStateException("nothing to sign"));
+                String problem = anchorProblem(h);
+                if (problem != null) {
+                    throw new AuditTamperedException(problem);
+                }
+                String keyId = signer.keyId();
             var signed = Checkpoints.sign(signer,
                     Checkpoints.checkpointStatement(h.seq(), HexFormat.of().formatHex(h.entryHash()), keyId));
-            return build(head, AuditRecord.of(AuditRecord.Kind.CHECKPOINT).detail(signed).build());
-        }, null));
+                return build(head, AuditRecord.of(AuditRecord.Kind.CHECKPOINT).detail(signed).build());
+            }, null);
+        } catch (AuditTamperedException ex) {
+            if (tampered.compareAndSet(null, ex.reason())) {
+                log.error("AUDIT CHAIN TAMPERED, not signing and denying all calls: {}", ex.reason());
+            }
+            throw ex;
+        }
+        anchor.write(new AuditAnchor.Anchor(cp.seq(), cp.entryHash()));
+        return Optional.of(cp);
+    }
+
+    /**
+     * Null if the chain from the anchor to {@code head} is intact. Without an anchor file yet, the
+     * last valid own checkpoint in the chain serves as the starting point (first start with an anchor
+     * volume); without any, there is nothing to compare against.
+     */
+    private String anchorProblem(AuditEntry head) {
+        if (!anchor.enabled()) {
+            return null;
+        }
+        Optional<AuditAnchor.Anchor> a = anchor.read();
+        if (a.isEmpty()) {
+            a = AuditVerifier.lastOwnCheckpoint(store.readAll(), signer.trustedKeys(), signer.keyId());
+            if (a.isPresent()) {
+                // The chain has own checkpoints but the file is gone: the anchor volume was lost (or
+                // removed). Taking the chain's word for it would silently drop the protection.
+                if (!anchor.mayRecoverFromChain()) {
+                    return "anchor file " + anchor.file() + " is missing although the chain holds own checkpoints"
+                            + " up to seq " + a.get().seq() + " (anchor volume lost?). Check the chain against your"
+                            + " last export, then start once with KSS_AUDIT_ANCHOR_INIT=true (docs/deployment.md 3.5a)";
+                }
+                log.error("audit anchor {} missing; re-anchoring at the last own checkpoint in the chain, seq {}."
+                        + " A rollback made together with removing the anchor would go unnoticed", anchor.file(), a.get().seq());
+            }
+        }
+        if (a.isEmpty()) {
+            return null;
+        }
+        List<AuditEntry> tail = store.readAfter(a.get().seq() - 1);
+        return AuditVerifier.anchorProblem(tail, a.get(), head.seq());
+    }
+
+    private void failIfTampered() {
+        String t = tampered.get();
+        if (t != null) {
+            throw new AuditTamperedException(t);
+        }
+    }
+
+    /** Non-null once a checkpoint found the chain rewritten or truncated; then appends fail. */
+    public String tampered() {
+        return tampered.get();
+    }
+
+    public AuditAnchor anchor() {
+        return anchor;
     }
 
     public AuditSigner signer() {

@@ -198,7 +198,10 @@ class AuditSigningTest {
     @Test
     void writesSampleForTheExternalVerifier() throws Exception {
         // scripts/test_verify_audit_export.py reads this in CI: Java signs, Python verifies (ADR-009).
-        decisions(5);
+        log.append(AuditRecord.of(AuditRecord.Kind.CONFIG_LOADED)
+                .detail(Json.object().put("configSha256", "ab").put("auditKeyId", signer.keyId())).build());
+        log.checkpoint();
+        decisions(12);
         log.append(AuditRecord.of(AuditRecord.Kind.DECISION).request("x", "x").agent("support-bot")
                 .target("mail", "tools/call", "send_email")
                 .decision(Decision.deny(StageId.POLICY, "mail-external", "EXTERNAL_RECIPIENT"))
