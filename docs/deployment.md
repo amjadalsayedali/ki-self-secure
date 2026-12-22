@@ -198,7 +198,14 @@ sudo -iu deploy bash -c 'cd /srv/kss/keys && umask 077 \
   und schreibgeschützt in den Container.
 - **Backup:** `audit-signing.pem` verschlüsselt in den Passwortmanager (als Dateianhang). Geht er
   verloren, erzeugst du einen neuen; alte Prüfpunkte bleiben mit dem alten öffentlichen Schlüssel prüfbar.
-- Nach dem ersten Start (3.9) die **Schlüssel-ID** anzeigen und veröffentlichen (README, Website):
+- **Anker:** Das Gateway hält Sequenznummer und Hash seines letzten Prüfpunkts im Docker-Volume
+  `kss_audit-anchor` (`/var/lib/kss/audit-anchor`) und prüft vor jeder Signatur, ob die Datenbank ihn noch
+  enthält. Das Volume nie zusammen mit der Datenbank löschen. Meldet das Gateway „AUDIT CHAIN TAMPERED“
+  (Health DOWN, alle Aufrufe abgelehnt), nichts neu starten oder zurücksetzen: Export sichern
+  (`audit export`), mit dem letzten außer Haus gesicherten Export vergleichen (`--previous`) und erst dann
+  entscheiden.
+- Nach dem ersten Start (3.9) die **Schlüssel-ID** (voller Fingerabdruck, `ed25519:` + 64 Hex-Zeichen)
+  anzeigen und veröffentlichen (README, Website):
   ```bash
   sudo -iu deploy docker compose -p kss exec -T gateway java -jar /app/app.jar audit public-key
   ```
@@ -290,11 +297,13 @@ claude mcp add --transport http crm https://kss.amjadalsayedali.de/mcp/crm \
 ```bash
 sudo -iu deploy docker compose -p kss exec -T gateway java -jar /app/app.jar audit verify
 sudo -iu deploy docker compose -p kss exec -T gateway java -jar /app/app.jar audit export > audit-$(date +%F).jsonl
-python3 scripts/verify_audit_export.py audit-$(date +%F).jsonl --public-key /srv/kss/keys/audit-signing.pub.pem
+python3 scripts/verify_audit_export.py audit-$(date +%F).jsonl --public-key /srv/kss/keys/audit-signing.pub.pem \
+  --previous <letzter außer Haus gesicherter Export>
 ```
-`verify` meldet `signed: N valid checkpoints`. Den Export kann jeder ohne Gateway prüfen, der die
-öffentliche Schlüssel-ID kennt (`--key-id ed25519:…`). Exporte regelmäßig außer Haus ablegen: Das deckt
-auch das Ende nach dem letzten Prüfpunkt ab.
+`verify` meldet `signed: N valid checkpoints` und den Anker. Den Export kann jeder ohne Gateway prüfen,
+der den öffentlichen Fingerabdruck kennt (`--key-id ed25519:<64 Hex-Zeichen>`). Exporte regelmäßig
+(z. B. wöchentlich) außer Haus ablegen und jeden neuen mit `--previous` gegen den letzten prüfen: Nur so
+ist auch für Dritte nachweisbar, dass das Protokoll nicht zurückgesetzt wurde.
 
 ---
 

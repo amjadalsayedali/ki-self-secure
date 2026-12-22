@@ -69,7 +69,7 @@ Firewall core, built and tested in CI:
 - [x] **S2 tool pinning:** SHA-256 over the canonical (RFC 8785) tool object, poisoned descriptions refused at pin time
 - [x] **S3 response inspection:** secrets and IBANs redacted, sentences with prompt-injection patterns or invisible Unicode replaced by `[REDACTED:PROMPT_INJECTION]`
 - [x] **Audit log:** hash chain in PostgreSQL, written *before* the upstream call, with `verify` and `export`
-- [x] **Signed evidence:** Ed25519-signed checkpoints in the chain and a signed export that anyone can check without the gateway, using only Python's standard library ([ADR-009](docs/adr/ADR-009-signierte-pruefpunkte.md))
+- [x] **Signed evidence:** Ed25519-signed checkpoints in the chain, checked against an anchor outside the database before every signature, and a signed export that anyone can check without the gateway, using only Python's standard library ([ADR-009](docs/adr/ADR-009-signierte-pruefpunkte.md))
 - [x] **Attack suite:** 46 demo-scope cases (34 attacks, 12 benign) replayed against the real gateway in every CI run
 - [x] Docker Compose stack, CI with tests, corpus check, Compose smoke test and Trivy image scan
 
@@ -213,16 +213,24 @@ java -jar gateway.jar audit public-key   # key id and public key to publish
 Signed evidence (optional locally, required in production): create a key with
 `openssl genpkey -algorithm ed25519 -out audit-signing.pem` and
 `openssl pkey -in audit-signing.pem -pubout -out audit-signing.pub.pem`, then set
-`KSS_AUDIT_SIGNING_PRIVATE_KEY_FILE` and `KSS_AUDIT_SIGNING_PUBLIC_KEY_FILE`. The gateway then signs a
-checkpoint after every 100 entries and after each start. An auditor checks an export without access to
-the gateway or its database:
+`KSS_AUDIT_SIGNING_PRIVATE_KEY_FILE`, `KSS_AUDIT_SIGNING_PUBLIC_KEY_FILE` and `KSS_AUDIT_ANCHOR_FILE`
+(a file on its own volume). The gateway then signs a checkpoint after every 100 entries and after each
+start. Before each signature it checks that the chain still contains its last checkpoint, as recorded
+in the anchor file; if not, it signs nothing, reports health DOWN and denies all calls. An auditor
+checks an export without access to the gateway or its database, and against the previous export:
 
 ```bash
-python3 scripts/verify_audit_export.py audit.jsonl --key-id ed25519:<published id>
+python3 scripts/verify_audit_export.py audit.jsonl --key-id ed25519:<published 64-hex fingerprint> \
+  --previous audit-last-week.jsonl
 ```
 
-What it proves and what not: whoever controls only the database can no longer rewrite entries before
-the last checkpoint unnoticed. Whoever also holds the private key can, so keep exports off the server.
+What it proves and what not:
+- Someone with access to the database only cannot change an entry, roll the log back to an older
+  checkpoint or cut it off without the gateway refusing to sign and `audit verify` failing. The last
+  entries after the newest checkpoint (up to about 100) are covered only once the next one is written.
+- Someone who also controls the host can reset the anchor file, and with the private key re-sign a
+  rewritten log. Against that, only a comparison with an export kept elsewhere (`--previous`) helps.
+- Without `--previous`, an external check alone cannot tell a rolled-back log from an honest shorter one.
 
 ## Repository layout
 
