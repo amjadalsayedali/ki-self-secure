@@ -134,9 +134,12 @@ public class AuditSigner {
         return Arrays.copyOfRange(der, SPKI_PREFIX.length, der.length);
     }
 
-    /** {@code ed25519:} plus the first 16 hex digits of SHA-256 over the raw public key. */
+    /**
+     * {@code ed25519:} plus the full SHA-256 (64 hex digits) over the raw public key. It is the trust
+     * anchor for external checks, so it is not shortened (review of PR 21, W1).
+     */
     public static String keyId(PublicKey key) {
-        return "ed25519:" + HexFormat.of().formatHex(Canonical.sha256(rawPublicKey(key))).substring(0, 16);
+        return "ed25519:" + HexFormat.of().formatHex(Canonical.sha256(rawPublicKey(key)));
     }
 
     public static String publicKeyPem(PublicKey key) {
