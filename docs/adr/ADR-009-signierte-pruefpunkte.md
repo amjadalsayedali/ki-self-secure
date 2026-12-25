@@ -1,6 +1,6 @@
 # ADR-009: Signierte Prüfpunkte und signierter Export für das Audit-Log
 
-**Status:** vorgeschlagen · **Datum:** 20.12.2026, überarbeitet 22.12.2026 nach dem Review von PR 21 (K1, W1) · **Bezug:** [ADR-004](ADR-004-speicher.md), [Bedrohungsmodell](../bedrohungsmodell.md) A4
+**Status:** angenommen · **Datum:** 20.12.2026, überarbeitet 22.12.2026 nach dem Review von PR 21 (K1, W1) · **Bezug:** [ADR-004](ADR-004-speicher.md), [Bedrohungsmodell](../bedrohungsmodell.md) A4
 
 ## Kontext
 Die Hash-Kette aus ADR-004 erkennt geänderte oder fehlende Zeilen. Wer aber Schreibrechte als

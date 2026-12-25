@@ -78,8 +78,8 @@ Firewall core, built and tested in CI:
 - [x] **Attack suite:** 46 demo-scope cases (34 attacks, 12 benign) replayed against the real gateway in every CI run
 - [x] Docker Compose stack, CI with tests, corpus check, Compose smoke test and Trivy image scan
 
-Not built yet: human approval workflow, rate limits,
-the `send_email` tools of `demo-mail`, and the public live deployment.
+Not built yet: human approval workflow, rate limits, and the public live deployment.
+The `send_email` tool of `demo-mail` is simulated: it records messages in an in-memory outbox and sends no real mail.
 
 ## Architecture
 
