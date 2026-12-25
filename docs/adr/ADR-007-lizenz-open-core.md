@@ -1,6 +1,6 @@
 # ADR-007: Lizenz Apache 2.0 für den offenen Kern (Open Core)
 
-**Status:** vorgeschlagen · **Datum:** 19.12.2026
+**Status:** angenommen · **Datum:** 19.12.2026
 
 ## Kontext
 Das Repo soll öffentlich werden. Modell ist Open Core: Gateway mit Regeln, Pinning, Prüfung, Audit-Kette

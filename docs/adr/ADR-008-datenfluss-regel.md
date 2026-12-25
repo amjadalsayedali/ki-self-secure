@@ -1,6 +1,6 @@
 # ADR-008: Datenfluss-Regel gegen Abfluss nach dem Lesen fremder Daten
 
-**Status:** vorgeschlagen · **Datum:** 19.12.2026 · **Bezug:** [Bedrohungsmodell](../bedrohungsmodell.md) MCP06/MCP10, [ADR-003](ADR-003-regelformat.md), Korpus ATK-035–037, BEN-010–013
+**Status:** angenommen · **Datum:** 19.12.2026 · **Bezug:** [Bedrohungsmodell](../bedrohungsmodell.md) MCP06/MCP10, [ADR-003](ADR-003-regelformat.md), Korpus ATK-035–037, BEN-010–013
 
 ## Kontext
 S1 prüft jeden Aufruf für sich. Darf ein Agent nach außen mailen (z. B. Kunden benachrichtigen), geht
