@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KI Self-Secure live</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2f5bff">
+<link rel="manifest" href="app.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="live.css">
+<script type="module" src="live.js"></script>
+</head>
+<body data-world="city">
+<header class="stage">
+  <nav>
+    <strong>KI Self-Secure</strong>
+    <button id="design" type="button" data-t="design"></button>
+    <button id="test" type="button" class="main" data-t="test"></button>
+  </nav>
+  <div class="status" role="status">
+    <h1 id="title"></h1>
+    <p id="sub"></p>
+  </div>
+  <svg id="scene" role="img"></svg>
+</header>
+<main>
+  <section class="numbers">
+    <div><b id="n-checked">0</b><span data-t="checked"></span></div>
+    <div class="hot"><b id="n-blocked">0</b><span data-t="blocked"></span></div>
+    <div><b id="n-cleaned">0</b><span data-t="cleaned"></span></div>
+  </section>
+  <div class="columns">
+    <section>
+      <h2 data-t="feed"></h2>
+      <ol id="feed"></ol>
+      <p id="empty" data-t="empty"></p>
+    </section>
+    <section>
+      <h2 data-t="album"></h2>
+      <ul id="album"></ul>
+    </section>
+  </div>
+  <footer><p id="since"></p><p data-t="privacy"></p></footer>
+</main>
+<dialog id="picker" aria-labelledby="picker-title">
+  <form method="dialog">
+    <h2 id="picker-title" data-t="design"></h2>
+    <fieldset><legend data-t="guard"></legend><div id="guards" class="picks"></div></fieldset>
+    <fieldset><legend data-t="world"></legend><div id="worlds" class="picks"></div></fieldset>
+    <fieldset><legend data-t="language"></legend><div id="langs" class="picks small"></div></fieldset>
+    <button class="main" data-t="done"></button>
+  </form>
+</dialog>
+</body>
+</html>

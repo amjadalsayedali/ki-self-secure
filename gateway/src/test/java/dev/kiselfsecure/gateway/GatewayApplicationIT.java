@@ -70,6 +70,15 @@ class GatewayApplicationIT {
     }
 
     @Test
+    void liveViewIsOffByDefault() throws Exception {
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            assertThat(client.send(
+                    HttpRequest.newBuilder(URI.create("http://localhost:" + managementPort + "/live/")).build(),
+                    HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(404);
+        }
+    }
+
+    @Test
     void appRoleCanAppendButNotModifyAuditEntries() {
         // The gateway itself wrote CONFIG_LOADED at start (seq 1).
         assertThat(jdbc.sql("SELECT kind FROM audit_entry WHERE seq = 1").query(String.class).single())

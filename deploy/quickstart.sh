@@ -105,6 +105,9 @@ next_steps() {
 
 Done. The gateway listens on http://127.0.0.1:8080/mcp/crm and /mcp/mail.
 
+Watch it work in your browser:  http://127.0.0.1:8082/live/
+Keep that page open and run './deploy/quickstart.sh demo' to see the thief get caught.
+
 Connect Claude Code through the gateway (token in deploy/compose/quickstart/token):
   claude mcp add --transport http crm http://127.0.0.1:8080/mcp/crm \\
     --header "Authorization: Bearer \$(cat deploy/compose/quickstart/token)"

@@ -1,0 +1,97 @@
+@font-face { font-family: Gabarito; src: url(gabarito.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
+:root { color-scheme: light dark; --bg: light-dark(#ffffff, #10142e); --ink: light-dark(#141a3a, #f1f4ff); --soft: light-dark(#525b80, #aeb8dd); --line: light-dark(#dfe4f5, #2a3160); --tile: light-dark(#eef2ff, #1b2148); --hot: light-dark(#d61f45, #ff7d95); }
+:root[data-theme=light] { color-scheme: light } :root[data-theme=dark] { color-scheme: dark }
+* { box-sizing: border-box; min-width: 0 }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.45 Gabarito, "Nunito", system-ui, sans-serif; overflow-x: clip; --sky: #2f5bff; --on: #fff; --pit: #141a4a; --btn: #ffd23f; --btn-ink: #141a3a }
+body[data-world=space] { --sky: #07414d; --pit: #03262e; --btn: #ff6b57; --btn-ink: #1f0a08 }
+body[data-world=castle] { --sky: #ffa978; --on: #3b0f27; --pit: #5c1a3f; --btn: #5c1a3f; --btn-ink: #fff }
+h1, h2, p { margin: 0 }
+button { font: inherit; font-weight: 700; min-height: 44px; padding: 0 18px; border: 0; border-radius: 22px; cursor: pointer; color: inherit; background: color-mix(in srgb, currentColor 16%, transparent) }
+button:hover { background: color-mix(in srgb, currentColor 26%, transparent) }
+button.main { background: var(--btn); color: var(--btn-ink) }
+button.main:hover { filter: brightness(1.07) }
+button:disabled { opacity: .55; cursor: default }
+:focus-visible { outline: 3px solid var(--btn); outline-offset: 3px }
+
+.stage { background: linear-gradient(var(--sky) 60%, var(--pit) 60%); color: var(--on) }
+nav { display: flex; gap: 10px; align-items: center; padding: 16px max(4vw, 16px) 0; background: var(--sky) }
+nav strong { flex: 1; font-size: 20px; font-weight: 800 }
+.status { background: var(--sky); padding: 22px max(4vw, 16px) 4px; min-height: 132px }
+h1 { font-size: clamp(32px, 4.600vw, 52px); line-height: 1.05; font-weight: 800; text-wrap: balance }
+.status p { font-size: 18px; margin-top: 8px; max-width: 62ch }
+#scene { display: block; width: 100%; height: clamp(330px, 50vh, 520px); background: var(--sky) }
+#scene.asleep { filter: grayscale(1) }
+.place { font: 700 17px Gabarito, sans-serif; text-anchor: middle; paint-order: stroke; stroke-width: 7px; stroke-linejoin: round }
+
+main { max-width: 1240px; margin: 0 auto; padding: 0 max(4vw, 16px) 40px }
+.numbers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 28px 0; border-bottom: 2px solid var(--line) }
+.numbers b { display: block; font-size: clamp(38px, 6vw, 68px); line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums }
+.numbers span { color: var(--soft) }
+.hot b { color: var(--hot) }
+.columns { display: grid; grid-template-columns: minmax(0, 1.250fr) minmax(0, 1fr); gap: 48px; padding-top: 28px }
+h2 { font-size: 26px; font-weight: 800; margin-bottom: 12px }
+ol, ul { list-style: none; margin: 0; padding: 0 }
+#feed li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--line) }
+#feed li > svg { width: 44px; height: 44px; border-radius: 14px; background: var(--tile) }
+#feed b { display: block; font-weight: 700; overflow-wrap: anywhere }
+#feed small { font-size: 15px; color: var(--soft); overflow-wrap: anywhere }
+#feed time { font-size: 15px; color: var(--soft); font-variant-numeric: tabular-nums }
+#feed .stop b { color: var(--hot) }
+#feed .tag { display: inline; font-size: 14px; font-weight: 700; background: var(--tile); color: var(--ink); border-radius: 8px; padding: 1px 8px; margin-left: 8px }
+#empty { color: var(--soft) }
+#album { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px }
+#album li { background: var(--tile); border-radius: 20px; padding: 14px; position: relative }
+#album svg { display: block; width: 76px; height: 76px }
+#album b { display: block; font-size: 18px; line-height: 1.2; margin: 6px 0 2px }
+#album small { display: block; font-size: 14.500px; line-height: 1.35; color: var(--soft) }
+#album em { position: absolute; top: 12px; right: 16px; font-style: normal; font-weight: 800; font-size: 32px; line-height: 1 }
+#album .none em { color: var(--soft); font-weight: 500 }
+#album .none svg { filter: grayscale(1); opacity: .5 }
+footer { margin-top: 32px; font-size: 15px; color: var(--soft) }
+
+dialog { border: 0; border-radius: 28px; padding: 26px; width: min(720px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; background: var(--bg); color: var(--ink) }
+dialog::backdrop { background: rgb(8 10 30 / .6) }
+fieldset { border: 0; margin: 0 0 18px; padding: 0 }
+legend { font-weight: 700; padding: 0; margin-bottom: 8px }
+.picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px }
+.picks.small { grid-template-columns: repeat(2, minmax(0, 160px)) }
+.picks label { position: relative; border-radius: 18px; overflow: hidden; background: var(--tile); cursor: pointer; text-align: center; font-weight: 700; padding-bottom: 8px; outline: 3px solid transparent }
+.picks.small label { padding: 10px }
+.picks svg { display: block; width: 100%; height: 118px; margin-bottom: 6px }
+.picks input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; cursor: pointer; margin: 0 }
+.picks label:has(:checked) { outline-color: light-dark(#2f5bff, #ffd23f) }
+.picks label:has(:focus-visible) { outline-color: var(--hot) }
+dialog .main { width: 100%; background: light-dark(#141a3a, #ffd23f); color: light-dark(#fff, #141a3a) }
+
+.leg { fill: none; stroke: #20264d; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round }
+@media (prefers-reduced-motion: no-preference) {
+  .walk { animation: bob .28s infinite alternate ease-in-out }
+  .walk .leg.a { animation: step .28s infinite alternate linear }
+  .walk .leg.b { animation: step .28s -.28s infinite alternate-reverse linear }
+  .lid { animation: blink 4.200s infinite }
+  .float { animation: hover 2.400s infinite alternate ease-in-out }
+  .prisoner { animation: sulk 2.800s infinite alternate ease-in-out }
+  .wave { animation: wave 3s infinite alternate ease-in-out }
+  .croc { animation: croc 5s infinite alternate ease-in-out }
+  .lamp { animation: lamp 1.600s infinite alternate }
+  .cape { animation: cape 1.800s infinite alternate ease-in-out; transform-origin: 0 -100px }
+  .asleep .lid, .asleep .float { animation: none }
+}
+.asleep .lid { transform: scaleY(.12) }
+@keyframes bob { to { transform: translateY(-5px) } }
+@keyframes step { from { transform: translateX(-5px) } to { transform: translateX(5px) } }
+@keyframes blink { 0%, 94%, 100% { transform: scaleY(1) } 97% { transform: scaleY(.1) } }
+@keyframes hover { to { transform: translateY(-7px) } }
+@keyframes sulk { from { transform: translateY(0) rotate(-2deg) } to { transform: translateY(-5px) rotate(3deg) } }
+@keyframes wave { to { transform: translateY(5px) } }
+@keyframes croc { to { transform: translate(-46px, 4px) } }
+@keyframes lamp { to { fill: #ff4d6d } }
+@keyframes cape { to { transform: skewX(5deg) } }
+
+@media (max-width: 760px) {
+  .columns { grid-template-columns: minmax(0, 1fr); gap: 32px }
+  nav { flex-wrap: wrap } nav strong { flex: 1 0 100% } nav button { flex: 1; padding: 0 12px }
+  .numbers { gap: 10px } .numbers span { font-size: 15px; display: block; line-height: 1.25; margin-top: 4px }
+  .picks svg { height: 84px } .picks label { font-size: 15px }
+  dialog { padding: 18px }
+}

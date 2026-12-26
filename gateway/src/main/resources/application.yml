@@ -24,7 +24,7 @@ server:
 
 management:
   server:
-    # Actuator is reachable only on the internal network (ADR-006).
+    # Actuator (and the live view, if enabled) is reachable only on the internal network (ADR-006).
     port: 8082
   endpoints:
     web:
@@ -36,6 +36,12 @@ management:
         enabled: true
 
 kss:
+  live:
+    # Live view in the browser on the management port, http://127.0.0.1:8082/live/ (ADR-010). It has no
+    # login: switch it on only where that port is bound to localhost (quickstart, local development).
+    enabled: false
+    # More host names the page may be opened under, comma-separated. localhost always works.
+    allowed-hosts: ""
   # Read-only configuration (architektur.md §5.3); /app/config in the container.
   config-dir: ${KSS_CONFIG_DIR:config}
   pinning:

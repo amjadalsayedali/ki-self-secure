@@ -121,6 +121,7 @@ Strengstes gewinnt: `DENY > REQUIRE_APPROVAL > ALLOW`. Alle Stufen laufen trotzd
 |---|---|---|
 | `POST /mcp/{upstream}` | öffentlich über Cloudflare Tunnel | MCP 2026-07-28, Header `Authorization: Bearer …`, `MCP-Protocol-Version`, `Mcp-Method`, `Mcp-Name` |
 | `/actuator/health`, `/actuator/prometheus` | nur intern, Port 8082 (`management.server.port`) | Betrieb |
+| `/live/` (Live-Ansicht und Selbsttest, ADR-010) | nur Port 8082, standardmäßig aus, ohne Anmeldung und deshalb nur an `127.0.0.1` | Nutzer am eigenen Rechner |
 
 Agent-Konfiguration: `claude mcp add --transport http crm https://<subdomain>/mcp/crm --header "Authorization: Bearer $KSS_TOKEN"`.
 

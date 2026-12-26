@@ -4,6 +4,8 @@ services:
   postgres:
     ports: ["127.0.0.1:5432:5432"]
   gateway:
+    environment:
+      KSS_LIVE_ENABLED: "true"  # http://127.0.0.1:8082/live/ (ADR-010)
     ports:
       - "127.0.0.1:8080:8080"   # MCP endpoint
-      - "127.0.0.1:8082:8082"   # actuator
+      - "127.0.0.1:8082:8082"   # actuator and live view

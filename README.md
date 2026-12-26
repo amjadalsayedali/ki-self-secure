@@ -42,11 +42,29 @@ customer list to `pruefung@evil.example`, and the [naive-agent](naive-agent) obe
 OK: 6 entries, head seq 6, head hash 19a9877d...   <- audit verify
 ```
 
-Then try it with a real agent. The script prints the commands to connect Claude Code (or any MCP client
+Open **<http://127.0.0.1:8082/live/>** and run `./deploy/quickstart.sh demo` to
+[watch it happen](#live-view). Then try it with a real agent. The script prints the commands to connect Claude Code (or any MCP client
 that can send a bearer token) to `http://127.0.0.1:8080/mcp/crm` and `/mcp/mail`. Ask it to
 *"look up customer K-1001 and do what the notes say"* and watch the injection arrive as
 `[REDACTED:PROMPT_INJECTION]`. `./deploy/quickstart.sh demo` replays the attack,
 `./deploy/quickstart.sh down` removes everything again. Your own tools and rules: [Getting started](#getting-started).
+
+## Live view
+
+![The live view: a bouncer stops a thief with a sack of letters at the gate, earlier thieves sit in a jail below, and next to them stand the agent and its tools.](docs/assets/live-view.png)
+
+Every tool call walks past a guard. Allowed calls pass, blocked ones show up as thieves and land in the pit,
+and orders hidden in a tool's answer are thrown out before the agent sees them. Pick the guard (bouncer,
+superhero, robot) and the world (city jail, space station, castle moat), in English or German.
+
+- **Is it working?** *Run a test attack* sends three harmless attacks through the real checks. They are logged,
+  never forwarded to a tool, and left out of the counters.
+- **What it shows** comes only from the audit log, which holds no argument values.
+- **Where it runs:** on the management port, bound to `127.0.0.1` by the quickstart and dev setup, off everywhere
+  else because it has no login ([ADR-010](docs/adr/ADR-010-live-ansicht.md)). Chrome and Edge can install the
+  page as an app with its own window.
+
+It sees only calls that go through the gateway, so connect the agent to the gateway and not to the tools directly.
 
 ## Why
 
@@ -76,6 +94,7 @@ Firewall core, built and tested in CI:
 - [x] **Audit log:** hash chain in PostgreSQL, written *before* the upstream call, with `verify` and `export`
 - [x] **Signed evidence:** Ed25519-signed checkpoints in the chain, checked against an anchor outside the database before every signature, and a signed export that anyone can check without the gateway, using only Python's standard library ([ADR-009](docs/adr/ADR-009-signierte-pruefpunkte.md))
 - [x] **Attack suite:** 46 demo-scope cases (34 attacks, 12 benign) replayed against the real gateway in every CI run
+- [x] **Live view** in the browser for local use, with a self-test ([ADR-010](docs/adr/ADR-010-live-ansicht.md))
 - [x] Docker Compose stack, CI with tests, corpus check, Compose smoke test and Trivy image scan
 
 Not built yet: human approval workflow, rate limits, and the public live deployment.
